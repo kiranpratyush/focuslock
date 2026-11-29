@@ -105,14 +105,14 @@ final class Policy {
 
     // Daily limits. Lowering it is always allowed; raising it or
     // removing it only in test mode.
-    static String setLimit(Context c, String name, String pref, int minutes) {
+    static String setLimit(Context c, String name, String pref, int minutes, String unit) {
         int cur = prefs(c).getInt(pref, 0);
         boolean looser = cur > 0 && (minutes <= 0 || minutes > cur);
         if (isFinal(c) && looser) return "Refused: final lock is on; the limit can only go down.";
         prefs(c).edit().putInt(pref, Math.max(minutes, 0)).commit();
         if (minutes > 0) UsageWatcher.start(c);
         UsageWatcher.check(c);
-        return name + " limit: " + (minutes > 0 ? minutes + " min a day" : "off") + "\n" + apply(c);
+        return name + " limit: " + (minutes > 0 ? minutes + unit : "off") + "\n" + apply(c);
     }
 
     static String setAllowed(Context c, String csv) {
@@ -171,7 +171,8 @@ final class Policy {
            .append(allow.isEmpty() ? "" : "• Allowed on this phone: " + allow + "\n")
            .append(ytLimit > 0 ? "• YouTube limit: " + ytLimit + " min a day" + (youtubeOver(c) ? " (used up today)" : "") + "\n" : "")
            .append(shopLimitMinutes(c) > 0 ? "• Shopping limit: " + shopLimitMinutes(c) + " min a day, apps only\n" : "")
-           .append(UsageWatcher.canCount(c) || (ytLimit <= 0 && shopLimitMinutes(c) <= 0) ? "" : "! Usage access is off, so limited apps stay blocked\n")
+           .append(Stretch.limitMinutes(c) > 0 ? "• Stretch limit: " + Stretch.limitMinutes(c) + " min per app at a time, then a 2 min break\n" : "")
+           .append(UsageWatcher.canCount(c) || (ytLimit <= 0 && shopLimitMinutes(c) <= 0 && Stretch.limitMinutes(c) <= 0) ? "" : "! Usage access is off, so limited apps stay blocked and the stretch limit can't count\n")
            .append("• Chrome: no Incognito, SafeSearch, blocked sites");
         return out.toString();
     }
@@ -214,6 +215,7 @@ final class Policy {
         for (String p : HIDDEN) { try { dpm.setApplicationHidden(a, p, false); } catch (Exception ignored) { } }
         try { dpm.setPackagesSuspended(a, new String[] { UsageWatcher.YT }, false); } catch (Exception ignored) { }
         try { dpm.setPackagesSuspended(a, SHOPPING, false); } catch (Exception ignored) { }
+        Stretch.release(c);
         dpm.setApplicationRestrictions(a, CHROME, new Bundle());
         try { dpm.setUninstallBlocked(a, CHROME, false); } catch (Exception ignored) { }
         try { dpm.setGlobalPrivateDnsModeOpportunistic(a); } catch (Exception ignored) { }

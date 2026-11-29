@@ -25,6 +25,7 @@ import java.util.Set;
 // Daily time limits: YouTube (where it's allowed) and the shopping apps, which
 // share one limit. Adds up today's foreground time every 30 s; at the limit
 // the apps are suspended until midnight, and YouTube's site is blocked too.
+// Also runs the stretch limit (Stretch), every 10 s while it's on.
 public class UsageWatcher extends Service {
     static final String YT = "com.google.android.youtube";
     static final String CHANNEL = "limit";
@@ -32,12 +33,12 @@ public class UsageWatcher extends Service {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             check(UsageWatcher.this);
-            handler.postDelayed(this, 30_000);
+            handler.postDelayed(this, Stretch.limitMinutes(UsageWatcher.this) > 0 ? 10_000 : 30_000);
         }
     };
 
     static void start(Context c) {
-        if (Policy.youtubeLimitMinutes(c) <= 0 && Policy.shopLimitMinutes(c) <= 0) return;
+        if (Policy.youtubeLimitMinutes(c) <= 0 && Policy.shopLimitMinutes(c) <= 0 && Stretch.limitMinutes(c) <= 0) return;
         try { c.startForegroundService(new Intent(c, UsageWatcher.class)); }
         catch (Exception e) { Log.w(Policy.TAG, "can't start the limit watcher", e); }
     }
@@ -45,8 +46,8 @@ public class UsageWatcher extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Daily limits", NotificationManager.IMPORTANCE_MIN));
-        startForeground(1, notification(this, "Daily limits are on"));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Time limits", NotificationManager.IMPORTANCE_MIN));
+        startForeground(1, notification(this, "Time limits are on"));
         handler.removeCallbacks(tick);
         handler.post(tick);
         return START_STICKY;
@@ -69,10 +70,12 @@ public class UsageWatcher extends Service {
         DevicePolicyManager dpm = Policy.dpm(c);
         boolean owner = dpm.isDeviceOwnerApp(c.getPackageName());
         boolean counting = canCount(c);
+        // First: ending a break unsuspends an app, and a daily limit below
+        // may need to suspend it again.
+        String stretch = Stretch.check(c, owner, counting);
         // A limit that was turned off must not leave its apps suspended.
         if (owner && yt <= 0) suspend(c, new String[] { YT }, false);
         if (owner && shop <= 0) suspend(c, Policy.SHOPPING, false);
-        if (yt <= 0 && shop <= 0) return;
         StringBuilder text = new StringBuilder();
         if (yt > 0) {
             long used = usedTodayMs(c, YT);
@@ -95,12 +98,19 @@ public class UsageWatcher extends Service {
             if (text.length() > 0) text.append('\n');
             text.append(line("Shopping", used, shop, over, counting));
         }
+        if (stretch != null) {
+            if (text.length() > 0) text.append('\n');
+            text.append(stretch);
+        }
+        if (text.length() == 0) return;
         c.getSystemService(NotificationManager.class).notify(1, notification(c, text.toString()));
     }
 
+    // An app on a stretch-limit break stays suspended until the break is over.
     static void suspend(Context c, String[] packages, boolean on) {
         for (String p : packages) {   // one by one: a missing app mustn't stop the rest
-            try { Policy.dpm(c).setPackagesSuspended(Policy.admin(c), new String[] { p }, on); } catch (Exception ignored) { }
+            boolean s = on || Stretch.cooling(c, p);
+            try { Policy.dpm(c).setPackagesSuspended(Policy.admin(c), new String[] { p }, s); } catch (Exception ignored) { }
         }
     }
 
