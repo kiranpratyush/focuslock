@@ -48,7 +48,7 @@ A few ideas come up everywhere in this repo. If they're new to you, read these f
 
 | Term | Meaning here |
 |---|---|
-| **DNS** | The phone book of the internet: it turns `youtube.com` into an IP address. If DNS refuses to answer, the site doesn't load. We use **CleanBrowsing's Adult filter** (`185.228.168.10`, `185.228.169.11`), a free DNS service that refuses to answer for adult sites. |
+| **DNS** | The phone book of the internet: it turns `youtube.com` into an IP address. If DNS refuses to answer, the site doesn't load. We use **CleanBrowsing's Adult filter** (`185.228.168.10`, `185.228.169.11`), a free DNS service that refuses to answer for adult sites. Phones, tablets and the iPad use its stricter **Family filter** (`185.228.168.168`, `185.228.169.168`), which also blocks suggestive and mixed-content sites. |
 | **DoH / DoT** | DNS over HTTPS / TLS: encrypted DNS. Good for privacy, but a browser using its own DoH would skip our filter, so the lockdown turns it off in browsers and blocks the well-known public DoH servers. |
 | **hosts file** | A local list (`/etc/hosts`, `C:\Windows\System32\drivers\etc\hosts`) that the computer checks before DNS. Pointing `youtube.com` at `0.0.0.0` makes it unreachable. |
 | **Browser policy** | Settings an administrator can force on Chrome, Chromium, Brave and Edge (`chrome://policy` shows them): a URL blocklist, no Incognito, SafeSearch, no new extensions. |
@@ -563,7 +563,7 @@ FocusLock for Android (`android/`) is a small Java app that becomes the phone's 
 
 **What it enforces** (`Policy.apply`):
 - **Blocked in Settings:** installing apps, factory reset, safe mode, new users, work profiles, Private Space, VPN setup, Private DNS changes, date/time changes, clearing or disabling apps.
-- **Private DNS** forced to `adult-filter-dns.cleanbrowsing.org`.
+- **Private DNS** forced to `family-filter-dns.cleanbrowsing.org`: CleanBrowsing's Family filter, stricter than the laptops' Adult filter (also suggestive and mixed-content sites, proxies, VPNs).
 - **Hidden apps** (as good as uninstalled): YouTube, Instagram, Facebook, TikTok, Reddit, X, Snapchat, Netflix, other browsers, VPNs. The list is `HIDDEN`.
 - **Chrome** becomes the only browser. Its policy turns off Incognito and DoH, forces SafeSearch and YouTube Restricted Mode, and applies the `blocklist.txt` and `blocklist-mobile.txt` URL blocklist. Chrome can't be uninstalled.
 - **YouTube allowed with a daily limit** (optional, per phone): `UsageWatcher` adds up YouTube's foreground time since midnight every 30 seconds. At the limit it suspends YouTube and blocks its site in Chrome until midnight.
@@ -605,7 +605,7 @@ iPadOS doesn't let an app take control like Android's Device Owner. The equivale
 
 - `profiles.py` writes two configuration profiles (`.mobileconfig` files, which are XML property lists):
   - **`focuslock-lock`**:
-    - Encrypted DNS through CleanBrowsing that can't be turned off.
+    - Encrypted DNS through CleanBrowsing's Family filter that can't be turned off.
     - Apple's built-in adult web filter, plus `blocklist.txt` and `blocklist-mobile.txt` as a deny list.
     - Blocked app IDs: YouTube, Instagram, X, Reddit, other browsers, VPNs and so on.
     - Restrictions: no Erase All Content and Settings, no new profiles, no VPN setup, no account changes, no iCloud Private Relay, no App Clips.

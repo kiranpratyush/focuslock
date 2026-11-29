@@ -17,7 +17,9 @@ import java.util.List;
 // DNS locked to the adult filter, distracting apps hidden, Chrome policies.
 final class Policy {
     static final String TAG = "FocusLock";
-    static final String DNS_HOST = "adult-filter-dns.cleanbrowsing.org";
+    // CleanBrowsing Family filter: adult sites plus suggestive and mixed content,
+    // proxies and VPNs. Stricter than the laptops' Adult filter.
+    static final String DNS_HOST = "family-filter-dns.cleanbrowsing.org";
     static final String CHROME = "com.android.chrome";
 
     // Hidden (as good as uninstalled, and installing is blocked).

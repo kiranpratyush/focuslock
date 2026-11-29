@@ -18,9 +18,10 @@ ROOT = pathlib.Path(__file__).resolve().parent
 ORG = "FocusLock"
 ID = "dev.focuslock.ipad"
 
-# CleanBrowsing Adult filter, the same one the laptops, phones and router use.
-DOH = "https://doh.cleanbrowsing.org/doh/adult-filter/"
-DNS_SERVERS = ["185.228.168.10", "185.228.169.11", "2a0d:2a00:1::1", "2a0d:2a00:2::1"]
+# CleanBrowsing Family filter, as on the phones: adult sites plus suggestive
+# and mixed content, proxies and VPNs. The laptops and router use the Adult filter.
+DOH = "https://doh.cleanbrowsing.org/doh/family-filter/"
+DNS_SERVERS = ["185.228.168.168", "185.228.169.168", "2a0d:2a00:1::", "2a0d:2a00:2::"]
 
 # Apps that can't open even if they're installed (supervised only).
 BLOCKED_APPS = [
@@ -83,7 +84,7 @@ def profile(ident, name, description, content):
     }
 
 
-lock = profile(f"{ID}.lock", "FocusLock", "Adult filter, blocked sites and apps, no escape routes.", [
+lock = profile(f"{ID}.lock", "FocusLock", "Family filter, blocked sites and apps, no escape routes.", [
     payload("com.apple.dnsSettings.managed", "Filtered DNS",
             DNSSettings={"DNSProtocol": "HTTPS", "ServerURL": DOH, "ServerAddresses": DNS_SERVERS},
             ProhibitDisablement=True),
