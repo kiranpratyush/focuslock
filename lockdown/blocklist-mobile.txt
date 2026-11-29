@@ -75,3 +75,32 @@ fmhy.github.io
 rentry.co/fmhy
 rentry.org/fmhy
 github.com/fmhy
+
+# Image search: the Images tab of each search engine, and sites for browsing
+# pictures. Normal text search keeps working. Google's Images tab is a query
+# parameter (Chrome matches it; Safari may not, see the README).
+images.google.com
+images.google.co.in
+google.com/search?tbm=isch
+google.co.in/search?tbm=isch
+google.com/search?udm=2
+google.co.in/search?udm=2
+google.com/imgres
+google.co.in/imgres
+bing.com/images
+bing.com/visualsearch
+duckduckgo.com/?ia=images
+duckduckgo.com/?iax=images
+images.search.yahoo.com
+yandex.com/images
+yandex.ru/images
+ecosia.org/images
+search.brave.com/images
+pinterest.com
+pinterest.co.in
+pin.it
+tumblr.com
+imgur.com
+deviantart.com
+flickr.com
+weheartit.com
