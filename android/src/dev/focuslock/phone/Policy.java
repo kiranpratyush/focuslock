@@ -188,20 +188,34 @@ final class Policy {
         return b;
     }
 
-    // The same list as the laptop lockdown (lockdown/blocklist.txt, packed as an asset).
+    // The laptop lockdown's list (lockdown/blocklist.txt) plus the one for
+    // phones and tablets only (lockdown/blocklist-mobile.txt), packed as assets.
+    // "name.*" lines expand to the name under every ending in mirror-tlds.txt.
     static String[] blockedDomains(Context c) {
-        List<String> out = new ArrayList<>();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("blocklist.txt")))) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        List<String> tlds = new ArrayList<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("mirror-tlds.txt")))) {
             String line;
-            while ((line = r.readLine()) != null) {
-                line = line.trim();
-                if (line.isEmpty() || line.startsWith("#")) continue;
-                if (youtubeAllowed(c) && !youtubeOver(c) && (line.contains("youtube") || line.equals("youtu.be")
-                        || line.equals("ytimg.com") || line.equals("googlevideo.com"))) continue;
-                out.add(line);
-            }
+            while ((line = r.readLine()) != null)
+                if (!line.trim().startsWith("#")) for (String t : line.trim().split("\\s+")) if (!t.isEmpty()) tlds.add(t);
         } catch (Exception ignored) { }
+        for (String file : new String[] { "blocklist.txt", "blocklist-mobile.txt" }) {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open(file)))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    line = line.trim();
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    if (youtubeAllowed(c) && !youtubeOver(c) && (line.contains("youtube") || line.equals("youtu.be")
+                            || line.equals("ytimg.com") || line.equals("googlevideo.com"))) continue;
+                    if (line.endsWith(".*")) {
+                        for (String t : tlds) out.add(line.substring(0, line.length() - 1) + t);
+                    } else out.add(line);
+                }
+            } catch (Exception ignored) { }
+        }
         if (shopLimitMinutes(c) > 0) out.addAll(java.util.Arrays.asList(SHOPPING_SITES));
+        // Chrome ignores entries past the first 1000.
+        if (out.size() > 1000) android.util.Log.w(TAG, out.size() + " blocked sites: Chrome only reads 1000");
         return out.toArray(new String[0]);
     }
 

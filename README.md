@@ -91,6 +91,7 @@ focuslock/
 │       └── AdminReceiver.java   the Device Admin hook Android needs
 └── lockdown/               the always-on lockdown
     ├── blocklist.txt       sites blocked everywhere (one domain per line)
+    ├── blocklist-mobile.txt  sites blocked on phones, tablets and the iPad only (Z-Library, FMHY, ...)
     ├── banned-apps.txt     programs killed on sight on the laptops
     ├── budgets.txt         sites you may open for a daily time budget (laptops)
     ├── linux/              root systemd service, enforcer script, polkit rule, pacman hook
@@ -495,6 +496,7 @@ Every platform reads the same lists from `lockdown/`, so a site added once is bl
 | File | Format | Used by |
 |---|---|---|
 | `blocklist.txt` | One domain per line, `#` comments. `www.` and `m.` are added automatically. | Linux and Windows (hosts file + browser `URLBlocklist`), Android (Chrome `URLBlocklist`; packed into the APK by `build.sh`), iPad (web filter deny list) |
+| `blocklist-mobile.txt` | Same format; a path after the domain (`rentry.co/fmhy`) blocks only that part of a site. | Android and iPad only, added to `blocklist.txt`. The laptops leave these open. `name.*` blocks the name under every ending in `mirror-tlds.txt`, for mirror sites that keep moving. Chrome reads at most 1000 sites in all. |
 | `banned-apps.txt` | One program name per line | Linux (killed if the process name matches), Windows (blocked from starting through Image File Execution Options, and killed) |
 | `banned-paths.txt` | One piece of a path per line | Linux and Windows: anything running from a matching folder is killed (catches games not named in `banned-apps.txt`) |
 | `budgets.txt` | `name  minutes-a-day  minutes-per-open  domains...` | Linux and Windows: sites you may open for a limited time (see [time budgets](#time-budgets-x-on-the-laptop)) |
@@ -563,7 +565,7 @@ FocusLock for Android (`android/`) is a small Java app that becomes the phone's 
 - **Blocked in Settings:** installing apps, factory reset, safe mode, new users, work profiles, Private Space, VPN setup, Private DNS changes, date/time changes, clearing or disabling apps.
 - **Private DNS** forced to `adult-filter-dns.cleanbrowsing.org`.
 - **Hidden apps** (as good as uninstalled): YouTube, Instagram, Facebook, TikTok, Reddit, X, Snapchat, Netflix, other browsers, VPNs. The list is `HIDDEN`.
-- **Chrome** becomes the only browser. Its policy turns off Incognito and DoH, forces SafeSearch and YouTube Restricted Mode, and applies the `blocklist.txt` URL blocklist. Chrome can't be uninstalled.
+- **Chrome** becomes the only browser. Its policy turns off Incognito and DoH, forces SafeSearch and YouTube Restricted Mode, and applies the `blocklist.txt` and `blocklist-mobile.txt` URL blocklist. Chrome can't be uninstalled.
 - **YouTube allowed with a daily limit** (optional, per phone): `UsageWatcher` adds up YouTube's foreground time since midnight every 30 seconds. At the limit it suspends YouTube and blocks its site in Chrome until midnight.
 - **Stretch limit** (optional): no app stays in front for more than N minutes in a row. `Stretch` checks every 10 seconds; at N it suspends the app (which closes it), and the app comes back after a 2 minute break. Leaving an app for less than 2 minutes (a notification, locking the screen) doesn't restart the count. The limit is counted separately for each app. Exempt: the launcher, phone, SMS, keyboard, camera, Settings, Maps and FocusLock itself. During a phone or VoIP call the app isn't closed, and its count starts again when the call ends.
 
@@ -604,7 +606,7 @@ iPadOS doesn't let an app take control like Android's Device Owner. The equivale
 - `profiles.py` writes two configuration profiles (`.mobileconfig` files, which are XML property lists):
   - **`focuslock-lock`**:
     - Encrypted DNS through CleanBrowsing that can't be turned off.
-    - Apple's built-in adult web filter, plus `blocklist.txt` as a deny list.
+    - Apple's built-in adult web filter, plus `blocklist.txt` and `blocklist-mobile.txt` as a deny list.
     - Blocked app IDs: YouTube, Instagram, X, Reddit, other browsers, VPNs and so on.
     - Restrictions: no Erase All Content and Settings, no new profiles, no VPN setup, no account changes, no iCloud Private Relay, no App Clips.
   - **`focuslock-noinstall`**: no installing or deleting apps. It's separate so it can be lifted for a moment to install an app.

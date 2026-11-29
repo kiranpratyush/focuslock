@@ -1,0 +1,77 @@
+# Blocked on phones, tablets and the iPad only, on top of blocklist.txt.
+# The laptops leave these open: there they're used for real books, and
+# there's no doom-scrolling on a laptop.
+# Read by the Android app (android/build.sh packs it) and lockdown/ios/profiles.py.
+# A path after the domain blocks only that part of the site.
+# "name.*" means that name under every ending in mirror-tlds.txt
+# (z-library.com, z-library.net, z-library.sk, ...): mirrors keep moving.
+
+# Z-Library and its many mirrors and login domains
+z-library.*
+z-lib.*
+zlibrary.*
+1lib.*
+singlelogin.*
+b-ok.*
+z-lib.org
+z-lib.io
+z-lib.is
+z-lib.fm
+z-lib.gs
+z-lib.gd
+z-lib.id
+z-lib.sk
+z-lib.ws
+z-library.sk
+z-library.se
+z-library.rs
+z-library.ec
+zlibrary.to
+1lib.sk
+2lib.org
+3lib.net
+b-ok.cc
+b-ok.org
+b-ok.asia
+booksc.org
+booksc.me
+singlelogin.re
+singlelogin.se
+singlelogin.rs
+go-to-library.sk
+go-to-zlibrary.se
+
+# The same books and magazines by another door: Anna's Archive, Library Genesis
+annas-archive.*
+libgen.*
+annas-archive.org
+annas-archive.se
+annas-archive.li
+libgen.is
+libgen.rs
+libgen.st
+libgen.li
+libgen.lc
+libgen.gs
+libgen.vg
+libgen.la
+libgen.bz
+libgen.pm
+library.lol
+gen.lib.rus.ec
+
+# Magazine PDF downloads
+magzdb.org
+magazinelib.com
+freemagazines.top
+
+# FMHY (the free media index: streaming sites, downloads)
+fmhy.*
+fmhy.net
+fmhy.pages.dev
+fmhy.vercel.app
+fmhy.xyz
+fmhy.github.io
+rentry.co/fmhy
+rentry.org/fmhy
+github.com/fmhy

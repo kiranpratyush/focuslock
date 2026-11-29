@@ -1,0 +1,7 @@
+# Endings tried for each "name.*" line in blocklist-mobile.txt. Mirror sites
+# hop between these. Chrome reads at most 1000 blocked sites in total, so keep
+# (names x endings) + the other lists under that.
+com net org info biz xyz top site online app dev io co me cc to tv
+sk se rs ec gs gd id is ws fm la lc li vg bz pm st ru su in us eu uk
+ac ai am asia ch cx de do gg gl gy hk im ir kz lol lt lu lv mk mn ms
+mu nl nu ph pl pw re ro sc sg sh so sx tk tw ua vc vip

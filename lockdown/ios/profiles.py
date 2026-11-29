@@ -43,12 +43,18 @@ BLOCKED_APPS = [
 
 
 def blocklist():
+    """The laptops' list plus the one for phones and tablets only.
+    "name.*" expands to the name under every ending in mirror-tlds.txt."""
+    tlds = [t for line in (ROOT.parent / "mirror-tlds.txt").read_text().splitlines()
+            if not line.strip().startswith("#") for t in line.split()]
     sites = []
-    for line in (ROOT.parent / "blocklist.txt").read_text().splitlines():
-        line = line.strip()
-        if line and not line.startswith("#"):
-            sites.append(line)
-    return sites
+    for name in ("blocklist.txt", "blocklist-mobile.txt"):
+        for line in (ROOT.parent / name).read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            sites += [line[:-1] + t for t in tlds] if line.endswith(".*") else [line]
+    return list(dict.fromkeys(sites))
 
 
 def payload(kind, name, **body):

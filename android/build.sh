@@ -9,7 +9,7 @@ JAR=$(ls -d "$SDK"/platforms/android-* | sort -V | tail -1)/android.jar
 KEY=${FOCUSLOCK_KEYSTORE:-$HOME/.config/FocusLock/android.keystore}
 
 rm -rf build && mkdir -p build/classes build/gen build/assets build/dex
-cp ../lockdown/blocklist.txt build/assets/
+cp ../lockdown/blocklist.txt ../lockdown/blocklist-mobile.txt ../lockdown/mirror-tlds.txt build/assets/
 
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A build/assets \
