@@ -84,9 +84,10 @@ focuslock/
 │   ├── AndroidManifest.xml
 │   └── src/dev/focuslock/phone/
 │       ├── Policy.java          the rules: restrictions, hidden apps, Private DNS, Chrome policy
-│       ├── CommandReceiver.java adb broadcast commands (APPLY, RELEASE, ALLOW, LIMIT, FINAL_LOCK)
+│       ├── CommandReceiver.java adb broadcast commands (APPLY, RELEASE, ALLOW, LIMIT, NIGHT, FINAL_LOCK)
 │       ├── UsageWatcher.java    daily limits (YouTube, shopping); runs the stretch limit
 │       ├── Stretch.java         stretch limit: any app closes after N min in a row
+│       ├── Night.java           night mode: only calls, WhatsApp, payments and rides
 │       ├── MainActivity.java    the screen that shows what's active
 │       └── AdminReceiver.java   the Device Admin hook Android needs
 └── lockdown/               the always-on lockdown
@@ -568,6 +569,7 @@ FocusLock for Android (`android/`) is a small Java app that becomes the phone's 
 - **Chrome** becomes the only browser. Its policy turns off Incognito and DoH, forces SafeSearch and YouTube Restricted Mode, and applies the `blocklist.txt` and `blocklist-mobile.txt` URL blocklist. Chrome can't be uninstalled.
 - **YouTube allowed with a daily limit** (optional, per phone): `UsageWatcher` adds up YouTube's foreground time since midnight every 30 seconds. At the limit it suspends YouTube and blocks its site in Chrome until midnight.
 - **Stretch limit** (optional): no app stays in front for more than N minutes in a row. `Stretch` checks every 10 seconds; at N it suspends the app (which closes it), and the app comes back after a 2 minute break. Leaving an app for less than 2 minutes (a notification, locking the screen) doesn't restart the count. The limit is counted separately for each app. Exempt: the launcher, phone, SMS, keyboard, camera, Settings, Maps and FocusLock itself. During a phone or VoIP call the app isn't closed, and its count starts again when the call ends.
+- **Night mode** (optional): between two hours (e.g. 22 to 6) `Night` suspends every app with an icon except the `ALLOWED` list: calls and messages, WhatsApp, payment and bank apps, authenticators, ride apps, the clock (alarms), Settings and Safety. The launcher, keyboard and default dialer and SMS app always stay.
 
 **Set up a phone** (USB debugging on, and **no Google or other accounts on the phone**, which Android requires before it will set a Device Owner):
 ```
@@ -585,6 +587,7 @@ adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.
 adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.ALLOW --es packages com.google.android.youtube
 adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.LIMIT --ei youtube_minutes 60
 adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.LIMIT --ei stretch_minutes 15
+adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.NIGHT --ei from 22 --ei to 6
 adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.FINAL_LOCK
 ```
 | Command | Effect |
@@ -593,6 +596,7 @@ adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.
 | `RELEASE` | Test mode only: lift everything, e.g. to install an app. Run `APPLY` afterwards. |
 | `ALLOW` | Per-phone exceptions, e.g. YouTube on a family phone |
 | `LIMIT` | Daily minutes: `--ei youtube_minutes N` or `--ei shop_minutes N`. Stretch limit: `--ei stretch_minutes N` (any app, N minutes in a row, then a 2 minute break; 0 turns it off). Shopping apps (`SHOPPING`) share one limit and their sites are blocked in Chrome. Only the limits you name change. Limits need usage access first: `adb shell appops set dev.focuslock.phone GET_USAGE_STATS allow` |
+| `NIGHT` | Night mode hours: `--ei from 22 --ei to 6` (0-23; `--ei from -1` turns it off). Can't be changed once final lock is on. |
 | `FINAL_LOCK` | **One way.** Turns off USB debugging and developer options for good; after this the limit can only go down. |
 
 **Installing an app later:** `RELEASE` → install it → `APPLY`.

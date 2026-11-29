@@ -72,7 +72,7 @@ final class Stretch {
                 if (limit > 0 && v > now) { resting.add(label(c, p) + " until " + clock(c, v)); continue; }
                 // The daily limits run after this and suspend it again if they must.
                 ed.remove(k).putLong("reset:" + p, now);
-                if (owner) setSuspended(c, p, false);
+                if (owner && !Night.blocks(c, p)) setSuspended(c, p, false);
             }
         }
         ed.commit();
@@ -179,17 +179,27 @@ final class Stretch {
     }
 
     static Set<String> exempt(Context c) {
-        Set<String> s = new HashSet<>(Arrays.asList(EXEMPT));
+        Set<String> s = essentials(c);
+        s.addAll(Arrays.asList(EXEMPT));
+        PackageManager pm = c.getPackageManager();
+        try {
+            ResolveInfo ri = pm.resolveActivity(new Intent("android.media.action.STILL_IMAGE_CAMERA"), PackageManager.MATCH_DEFAULT_ONLY);
+            if (ri != null && ri.activityInfo != null) s.add(ri.activityInfo.packageName);
+        } catch (Exception ignored) { }
+        return s;
+    }
+
+    // What the phone can't work without: this app, the launcher, the default
+    // dialer and SMS app, and the keyboard. Night mode keeps these too.
+    static Set<String> essentials(Context c) {
+        Set<String> s = new HashSet<>();
         s.add(c.getPackageName());
         PackageManager pm = c.getPackageManager();
-        for (Intent i : new Intent[] {
-                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-                new Intent("android.media.action.STILL_IMAGE_CAMERA") }) {
-            try {
-                ResolveInfo ri = pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY);
-                if (ri != null && ri.activityInfo != null) s.add(ri.activityInfo.packageName);
-            } catch (Exception ignored) { }
-        }
+        try {
+            ResolveInfo ri = pm.resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                    PackageManager.MATCH_DEFAULT_ONLY);
+            if (ri != null && ri.activityInfo != null) s.add(ri.activityInfo.packageName);
+        } catch (Exception ignored) { }
         try { s.add(c.getSystemService(TelecomManager.class).getDefaultDialerPackage()); } catch (Exception ignored) { }
         try { s.add(Telephony.Sms.getDefaultSmsPackage(c)); } catch (Exception ignored) { }
         try {
@@ -231,7 +241,7 @@ final class Stretch {
     // Test mode: end every break now.
     static void release(Context c) {
         for (String k : state(c).getAll().keySet())
-            if (k.startsWith("until:")) setSuspended(c, k.substring(6), false);
+            if (k.startsWith("until:") && !Night.blocks(c, k.substring(6))) setSuspended(c, k.substring(6), false);
         state(c).edit().clear().commit();
     }
 }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.focuslock.phone"
-    android:versionCode="4"
-    android:versionName="0.4">
+    android:versionCode="5"
+    android:versionName="0.5">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Android checks the Private DNS host from this app before accepting it. -->
@@ -49,6 +49,7 @@
                 <action android:name="dev.focuslock.phone.RELEASE" />
                 <action android:name="dev.focuslock.phone.ALLOW" />
                 <action android:name="dev.focuslock.phone.LIMIT" />
+                <action android:name="dev.focuslock.phone.NIGHT" />
                 <action android:name="dev.focuslock.phone.FINAL_LOCK" />
             </intent-filter>
         </receiver>
