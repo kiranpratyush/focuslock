@@ -78,7 +78,7 @@ github.com/fmhy
 
 # Image search: the Images tab of each search engine, and sites for browsing
 # pictures. Normal text search keeps working. Google's Images tab is a query
-# parameter (Chrome matches it; Safari may not, see the README).
+# parameter: Chrome matches it, Safari on the iPad may not.
 images.google.com
 images.google.co.in
 google.com/search?tbm=isch
