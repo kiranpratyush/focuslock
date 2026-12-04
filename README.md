@@ -93,6 +93,8 @@ focuslock/
 └── lockdown/               the always-on lockdown
     ├── blocklist.txt       sites blocked everywhere (one domain per line)
     ├── blocklist-mobile.txt  sites blocked on phones, tablets and the iPad only (Z-Library, FMHY, ...)
+    ├── blocklist-pc.txt    sites blocked on the laptops only (torrent sites and their mirrors)
+    ├── mirror-tlds.txt     the endings a "name.*" line expands to
     ├── banned-apps.txt     programs killed on sight on the laptops
     ├── budgets.txt         sites you may open for a daily time budget (laptops)
     ├── linux/              root systemd service, enforcer script, polkit rule, pacman hook
@@ -498,6 +500,7 @@ Every platform reads the same lists from `lockdown/`, so a site added once is bl
 |---|---|---|
 | `blocklist.txt` | One domain per line, `#` comments. `www.` and `m.` are added automatically. | Linux and Windows (hosts file + browser `URLBlocklist`), Android (Chrome `URLBlocklist`; packed into the APK by `build.sh`), iPad (web filter deny list) |
 | `blocklist-mobile.txt` | Same format; a path after the domain (`rentry.co/fmhy`) blocks only that part of a site. | Android and iPad only, added to `blocklist.txt`. The laptops leave these open. `name.*` blocks the name under every ending in `mirror-tlds.txt`, for mirror sites that keep moving. Chrome reads at most 1000 sites in all. |
+| `blocklist-pc.txt` | Same format, with `name.*` (as above). | Linux and Windows only, added to `blocklist.txt`: torrent sites, their mirrors and game repack sites. Kept off the phones because their Chrome list is almost at its 1000-site limit. The hosts file blocks every entry; Chrome reads the first 1000, so keep `blocklist.txt` + the expanded `blocklist-pc.txt` under that. |
 | `banned-apps.txt` | One program name per line | Linux (killed if the process name matches), Windows (blocked from starting through Image File Execution Options, and killed) |
 | `banned-paths.txt` | One piece of a path per line | Linux and Windows: anything running from a matching folder is killed (catches games not named in `banned-apps.txt`) |
 | `budgets.txt` | `name  minutes-a-day  minutes-per-open  domains...` | Linux and Windows: sites you may open for a limited time (see [time budgets](#time-budgets-x-on-the-laptop)) |

@@ -12,9 +12,20 @@ RUN=/run/focuslock-lockdown        # requests from your user: <name>.open
 STATE=/var/lib/focuslock-lockdown  # time used today, root-only
 OPEN_DOMAINS=""                    # budget domains open right now
 
-# Blocked domains, minus any budget domains that are open right now.
+# Blocked domains (blocklist.txt and the laptop-only blocklist-pc.txt), minus
+# any budget domains that are open right now. "name.*" expands to the name
+# under every ending in mirror-tlds.txt.
 domains() {
-  grep -vE '^\s*(#|$)' "$SRC/blocklist.txt" | tr -d ' \r' \
+  local tlds
+  tlds=$(grep -vE '^\s*(#|$)' "$SRC/mirror-tlds.txt" 2>/dev/null | tr -s ' \r\t' '\n' | grep .)
+  cat "$SRC/blocklist.txt" "$SRC/blocklist-pc.txt" 2>/dev/null | grep -vE '^\s*(#|$)' | tr -d ' \r' \
+    | while read -r d; do
+        if [[ $d == *.\* ]]; then
+          [[ -n $tlds ]] && printf "${d%\*}%s\n" $tlds
+        else
+          echo "$d"
+        fi
+      done | awk '!seen[$0]++' \
     | grep -vxF -f <(tr ' ' '\n' <<<"$OPEN_DOMAINS" | grep .)
 }
 

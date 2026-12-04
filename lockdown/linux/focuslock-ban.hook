@@ -1,4 +1,4 @@
-# Refuse to install escape-route packages.
+# Refuse to install escape-route packages and torrent clients.
 [Trigger]
 Operation = Install
 Operation = Upgrade
@@ -20,6 +20,19 @@ Target = protonvpn*
 Target = cloudflare-warp*
 Target = nordvpn*
 Target = windscribe*
+Target = qbittorrent*
+Target = transmission-*
+Target = deluge*
+Target = ktorrent
+Target = fragments
+Target = rtorrent*
+Target = tixati*
+Target = biglybt*
+Target = frostwire*
+Target = webtorrent*
+Target = motrix*
+Target = stremio*
+Target = popcorn-time*
 
 [Action]
 Description = FocusLock: this package is blocked.

@@ -8,14 +8,16 @@ user=${SUDO_USER:-}
 budgets=1; [[ ${1:-} == --no-budgets ]] && budgets=0
 
 echo "== removing escape-route packages"
-for p in torbrowser-launcher tor firefox librewolf mullvad-browser-bin; do
+for p in torbrowser-launcher tor firefox librewolf mullvad-browser-bin \
+         qbittorrent transmission-gtk transmission-qt transmission-cli deluge ktorrent fragments rtorrent; do
   pacman -Q "$p" &>/dev/null && pacman -Rns --noconfirm "$p"
 done
 
 echo "== copying rules to /etc/focuslock-lockdown"
 mkdir -p /etc/focuslock-lockdown
 chattr -i /etc/focuslock-lockdown/* 2>/dev/null || true
-cp "$here/../blocklist.txt" "$here/../banned-apps.txt" "$here/../banned-paths.txt" /etc/focuslock-lockdown/
+cp "$here/../blocklist.txt" "$here/../blocklist-pc.txt" "$here/../mirror-tlds.txt" \
+   "$here/../banned-apps.txt" "$here/../banned-paths.txt" /etc/focuslock-lockdown/
 if (( budgets )); then
   cp "$here/../budgets.txt" /etc/focuslock-lockdown/
 else

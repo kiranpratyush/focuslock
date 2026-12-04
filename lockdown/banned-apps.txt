@@ -22,6 +22,34 @@ nordvpn
 psiphon3
 windscribe
 
+# --- torrent clients ---
+qbittorrent
+qbittorrent-nox
+transmission-gtk
+transmission-qt
+transmission-daemon
+transmission-cli
+deluge
+deluged
+deluge-gtk
+deluge-web
+ktorrent
+fragments
+rtorrent
+tixati
+biglybt
+vuze
+frostwire
+webtorrent
+picotorrent
+motrix
+stremio
+popcorn-time
+utorrent
+uTorrentWeb
+bittorrent
+BitTorrentWeb
+
 # --- games ---
 # Names are compared without case, so one line covers both systems.
 

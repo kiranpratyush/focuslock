@@ -13,8 +13,15 @@ $Doh   = @('1.1.1.1','1.0.0.1','8.8.8.8','8.8.4.4','9.9.9.9','149.112.112.112',
 $script:OpenDomains = @()  # budget domains open right now
 
 function Lines($f) { Get-Content "$Src\$f" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') } }
-# Blocked domains, minus any budget domains that are open right now.
-function BlockedDomains { Lines 'blocklist.txt' | Where-Object { $script:OpenDomains -notcontains $_ } }
+# Blocked domains (blocklist.txt and the laptop-only blocklist-pc.txt), minus
+# any budget domains that are open right now. "name.*" expands to the name
+# under every ending in mirror-tlds.txt.
+function BlockedDomains {
+    $tlds = @(Lines 'mirror-tlds.txt' | ForEach-Object { $_ -split '\s+' } | Where-Object { $_ })
+    @(Lines 'blocklist.txt') + @(Lines 'blocklist-pc.txt') |
+        ForEach-Object { if ($_.EndsWith('.*')) { $n = $_.TrimEnd('*'); foreach ($t in $tlds) { "$n$t" } } else { $_ } } |
+        Select-Object -Unique | Where-Object { $script:OpenDomains -notcontains $_ }
+}
 
 function Apply-Hosts {
     $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"

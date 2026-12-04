@@ -1,0 +1,120 @@
+# Blocked on the laptops only (Linux, Windows), on top of blocklist.txt.
+# Torrent sites live here rather than in blocklist.txt because the phones'
+# Chrome reads at most 1000 blocked sites, and their list is almost full.
+# "name.*" means that name under every ending in mirror-tlds.txt
+# (1337x.to, 1337x.st, 1337x.is, ...): torrent mirrors keep moving.
+# Keep (names x endings) + blocklist.txt under 1000 for Chrome; the hosts
+# file blocks every line whatever the count.
+
+# torrent sites and their mirrors
+1337x.*
+thepiratebay.*
+yts.*
+eztv.*
+torrentgalaxy.*
+limetorrents.*
+kickasstorrents.*
+rarbg.*
+nyaa.*
+
+# mirrors under endings or names the lines above don't cover
+1337xx.to
+1377x.to
+x1337x.ws
+x1337x.eu
+x1337x.se
+1337x.unblockit.ing
+thepiratebay10.org
+thepiratebay0.org
+piratebay.party
+tpb.party
+pirateproxy.live
+piratebayproxy.info
+yts.mx
+yts.rs
+eztvx.to
+eztv1.xyz
+tgx.rs
+torrentgalaxy.mx
+kickass.to
+kickass.sx
+kickass.ws
+katcr.to
+katcr.co
+kat.am
+kat.cr
+limetorrents.lol
+rarbgprx.org
+nyaa.land
+sukebei.nyaa.si
+
+# torrent search engines and other indexes
+torlock.com
+torlock2.com
+zooqle.com
+magnetdl.com
+magnetdl.org
+glodls.to
+gtdb.to
+bitsearch.to
+btdig.com
+torrentz2.eu
+torrentz2.nz
+torrentz2.is
+idope.se
+idope.hair
+solidtorrents.to
+solidtorrents.eu
+torrentdownloads.pro
+torrentdownload.info
+torrentfunk.com
+torrentproject2.com
+torrentproject.cc
+torrentscsv.com
+torrents-csv.com
+snowfl.com
+knaben.eu
+knaben.org
+extratorrent.st
+extratorrents.it
+ettv.to
+ettvcentral.com
+demonoid.is
+dnoid.to
+isohunt.to
+isohunt.nz
+torrentseeker.com
+btsow.com
+torrentkitty.tv
+bt4g.org
+bt4gprx.com
+skytorrents.lol
+anidex.info
+tokyotosho.info
+subsplease.org
+erai-raws.info
+
+# private and regional trackers
+rutracker.org
+rutracker.net
+rutor.info
+rutor.is
+nnmclub.to
+torrentleech.org
+iptorrents.com
+filelist.io
+1tamilmv.com
+1tamilblasters.com
+tamilblasters.com
+
+# game repacks (their downloads are torrents)
+fitgirl-repacks.site
+dodi-repacks.site
+dodi-repacks.download
+steamrip.com
+skidrowreloaded.com
+igg-games.com
+ovagames.com
+gog-games.to
+elamigos.site
+kaoskrew.org

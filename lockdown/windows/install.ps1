@@ -8,7 +8,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 }
 $Src = 'C:\ProgramData\FocusLockLockdown'
 New-Item $Src -ItemType Directory -Force | Out-Null
-Copy-Item "$PSScriptRoot\enforce.ps1", "$PSScriptRoot\..\blocklist.txt", "$PSScriptRoot\..\banned-apps.txt", "$PSScriptRoot\..\banned-paths.txt" $Src -Force
+Copy-Item "$PSScriptRoot\enforce.ps1", "$PSScriptRoot\..\blocklist.txt", "$PSScriptRoot\..\blocklist-pc.txt", "$PSScriptRoot\..\mirror-tlds.txt", "$PSScriptRoot\..\banned-apps.txt", "$PSScriptRoot\..\banned-paths.txt" $Src -Force
 if ($NoBudgets) {
     if (Test-Path "$Src\budgets.txt") { Remove-Item "$Src\budgets.txt" -Force }
 } else {
