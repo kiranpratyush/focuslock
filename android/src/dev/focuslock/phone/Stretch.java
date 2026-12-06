@@ -42,6 +42,7 @@ final class Stretch {
         "com.android.mms", "com.google.android.apps.messaging",
         "com.android.camera", "com.google.android.GoogleCamera", "com.sec.android.app.camera",
         "com.google.android.apps.maps", "com.google.android.apps.authenticator2",
+        "com.anthropic.claude", "com.google.android.apps.bard", "org.kde.kdeconnect_tp",
     };
 
     static int limitMinutes(Context c) { return Policy.prefs(c).getInt("stretch_limit", 0); }

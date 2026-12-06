@@ -21,9 +21,11 @@ public class CommandReceiver extends BroadcastReceiver {
                 result = Policy.setLimit(context, "YouTube", "yt_limit", intent.getIntExtra("youtube_minutes", 0), " min a day");
             if (intent.hasExtra("shop_minutes"))
                 result = Policy.setLimit(context, "Shopping", "shop_limit", intent.getIntExtra("shop_minutes", 0), " min a day");
+            if (intent.hasExtra("chrome_minutes"))
+                result = Policy.setLimit(context, "Chrome", "chrome_limit", intent.getIntExtra("chrome_minutes", 0), " min a day");
             if (intent.hasExtra("stretch_minutes"))
                 result = Policy.setLimit(context, "Stretch", "stretch_limit", intent.getIntExtra("stretch_minutes", 0), " min per app at a time");
-            if (result.isEmpty()) result = "Use --ei youtube_minutes N, --ei shop_minutes N or --ei stretch_minutes N";
+            if (result.isEmpty()) result = "Use --ei youtube_minutes N, --ei shop_minutes N, --ei chrome_minutes N or --ei stretch_minutes N";
         } else if (action.endsWith(".NIGHT")) {
             result = Night.set(context, intent.getIntExtra("from", -1), intent.getIntExtra("to", -1));
         } else if (action.endsWith(".FINAL_LOCK")) {

@@ -39,7 +39,8 @@ public class UsageWatcher extends Service {
     };
 
     static void start(Context c) {
-        if (Policy.youtubeLimitMinutes(c) <= 0 && Policy.shopLimitMinutes(c) <= 0 && Stretch.limitMinutes(c) <= 0
+        if (Policy.youtubeLimitMinutes(c) <= 0 && Policy.shopLimitMinutes(c) <= 0
+                && Policy.chromeLimitMinutes(c) <= 0 && Stretch.limitMinutes(c) <= 0
                 && !Night.enabled(c)) return;
         try { c.startForegroundService(new Intent(c, UsageWatcher.class)); }
         catch (Exception e) { Log.w(Policy.TAG, "can't start the limit watcher", e); }
@@ -68,7 +69,7 @@ public class UsageWatcher extends Service {
     }
 
     static void check(Context c) {
-        int yt = Policy.youtubeLimitMinutes(c), shop = Policy.shopLimitMinutes(c);
+        int yt = Policy.youtubeLimitMinutes(c), shop = Policy.shopLimitMinutes(c), chrome = Policy.chromeLimitMinutes(c);
         DevicePolicyManager dpm = Policy.dpm(c);
         boolean owner = dpm.isDeviceOwnerApp(c.getPackageName());
         boolean counting = canCount(c);
@@ -79,6 +80,7 @@ public class UsageWatcher extends Service {
         // A limit that was turned off must not leave its apps suspended.
         if (owner && yt <= 0) suspend(c, new String[] { YT }, false);
         if (owner && shop <= 0) suspend(c, Policy.SHOPPING, false);
+        if (owner && chrome <= 0) suspend(c, new String[] { Policy.CHROME }, false);
         StringBuilder text = new StringBuilder();
         if (yt > 0) {
             long used = usedTodayMs(c, YT);
@@ -100,6 +102,13 @@ public class UsageWatcher extends Service {
             if (owner) suspend(c, Policy.SHOPPING, over);
             if (text.length() > 0) text.append('\n');
             text.append(line("Shopping", used, shop, over, counting));
+        }
+        if (chrome > 0) {
+            long used = usedTodayMs(c, Policy.CHROME);
+            boolean over = !counting || used >= chrome * 60_000L;
+            if (owner) suspend(c, new String[] { Policy.CHROME }, over);
+            if (text.length() > 0) text.append('\n');
+            text.append(line("Chrome", used, chrome, over, counting));
         }
         if (night != null) {
             if (text.length() > 0) text.append('\n');
