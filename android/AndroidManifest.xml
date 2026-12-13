@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="dev.focuslock.phone"
-    android:versionCode="5"
-    android:versionName="0.5">
+    android:versionCode="6"
+    android:versionName="0.6">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Android checks the Private DNS host from this app before accepting it. -->
@@ -16,6 +16,10 @@
     <!-- Stretch limit: app names, and finding the launcher, keyboard and
          camera that are exempt (Android 11+ hides other apps otherwise). -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Face check: the front camera, looked at on the phone only. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
 
     <application
         android:label="FocusLock"
@@ -50,6 +54,7 @@
                 <action android:name="dev.focuslock.phone.ALLOW" />
                 <action android:name="dev.focuslock.phone.LIMIT" />
                 <action android:name="dev.focuslock.phone.NIGHT" />
+                <action android:name="dev.focuslock.phone.FACE" />
                 <action android:name="dev.focuslock.phone.FINAL_LOCK" />
             </intent-filter>
         </receiver>
@@ -59,5 +64,17 @@
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="App time limits" />
         </service>
+
+        <!-- Face check: enrolling (over adb) and the camera service. -->
+        <activity android:name=".FaceEnroll" android:exported="true"
+            android:screenOrientation="unspecified" android:excludeFromRecents="true" />
+        <activity android:name=".FaceWatcher$Kick" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="dev.focuslock.phone.kick" />
+        <service
+            android:name=".FaceWatcher"
+            android:exported="false"
+            android:foregroundServiceType="camera" />
     </application>
 </manifest>

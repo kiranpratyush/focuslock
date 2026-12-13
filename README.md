@@ -80,14 +80,19 @@ focuslock/
 ├── app/                    focus timer UI: Qt Quick start window, top bar, block screens
 ├── docs/                   demo GIF and promo video
 ├── android/                FocusLock for Android: a Device Owner app (Java, no Gradle)
-│   ├── build.sh            aapt2 + javac + d8 + apksigner → build/focuslock.apk
+│   ├── build.sh            aapt2 + javac + d8 + apksigner → build/focuslock.apk (fetches the face models into vendor/)
 │   ├── AndroidManifest.xml
 │   └── src/dev/focuslock/phone/
 │       ├── Policy.java          the rules: restrictions, hidden apps, Private DNS, Chrome policy
-│       ├── CommandReceiver.java adb broadcast commands (APPLY, RELEASE, ALLOW, LIMIT, NIGHT, FINAL_LOCK)
+│       ├── CommandReceiver.java adb broadcast commands (APPLY, RELEASE, ALLOW, LIMIT, NIGHT, FACE, FINAL_LOCK)
 │       ├── UsageWatcher.java    daily limits (YouTube, shopping); runs the stretch limit
 │       ├── Stretch.java         stretch limit: any app closes after N min in a row
 │       ├── Night.java           night mode: only calls, WhatsApp, payments and rides
+│       ├── Face.java            face check: settings, enrolled faces, closing the app
+│       ├── FaceWatcher.java     face check: the camera service, and Kick, which starts it
+│       ├── FaceCamera.java      front camera frames, turned upright
+│       ├── FaceModel.java       on-device face finding (RetinaFace) and recognition (MobileFaceNet)
+│       ├── FaceEnroll.java      enrolls a face over adb; --ez test true shows live scores
 │       ├── MainActivity.java    the screen that shows what's active
 │       └── AdminReceiver.java   the Device Admin hook Android needs
 └── lockdown/               the always-on lockdown
@@ -572,6 +577,7 @@ FocusLock for Android (`android/`) is a small Java app that becomes the phone's 
 - **Chrome** becomes the only browser. Its policy turns off Incognito and DoH, forces SafeSearch and YouTube Restricted Mode, and applies the `blocklist.txt` and `blocklist-mobile.txt` URL blocklist. Chrome can't be uninstalled.
 - **YouTube allowed with a daily limit** (optional, per phone): `UsageWatcher` adds up YouTube's foreground time since midnight every 30 seconds. At the limit it suspends YouTube and blocks its site in Chrome until midnight.
 - **Stretch limit** (optional): no app stays in front for more than N minutes in a row. `Stretch` checks every 10 seconds; at N it suspends the app (which closes it), and the app comes back after a 2 minute break. Leaving an app for less than 2 minutes (a notification, locking the screen) doesn't restart the count. The limit is counted separately for each app. Exempt: the launcher, phone, SMS, keyboard, camera, Settings, Maps and FocusLock itself. During a phone or VoIP call the app isn't closed, and its count starts again when the call ends.
+- **Face check** (optional, made for a shared family phone): while YouTube (or the apps you name) is in front, `FaceWatcher` looks through the front camera every 2 seconds. If it sees the **enrolled face** (the person who shouldn't be watching) twice within 15 seconds, YouTube is closed (suspended for 3 seconds, which ends it, then let go). It can be opened again straight away, and closes again while that face is still in view. `--ei minutes N` keeps it closed for N minutes instead. Anyone else can keep watching. It all runs on the phone: two small models (RetinaFace to find faces, MobileFaceNet to tell who it is; Apache-2.0, from [Qualcomm AI Hub](https://huggingface.co/qualcomm/MobileFaceNet)) and the LiteRT runtime, fetched by `build.sh` and checked against fixed hashes. No picture is kept or sent; only the enrolled embeddings (128 numbers per sample) are stored, in the app's private files. The camera is open only while a watched app is in front and the screen is on.
 - **Night mode** (optional): between two hours (e.g. 22 to 6) `Night` suspends every app with an icon except the `ALLOWED` list: calls and messages, WhatsApp, payment and bank apps, authenticators, ride apps, the clock (alarms), Settings and Safety. The launcher, keyboard and default dialer and SMS app always stay.
 
 **Set up a phone** (USB debugging on, and **no Google or other accounts on the phone**, which Android requires before it will set a Device Owner):
@@ -591,6 +597,7 @@ adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.
 adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.LIMIT --ei youtube_minutes 60
 adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.LIMIT --ei stretch_minutes 15
 adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.NIGHT --ei from 22 --ei to 6
+adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.FACE --ez on true --ei minutes 0
 adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.phone.FINAL_LOCK
 ```
 | Command | Effect |
@@ -600,9 +607,19 @@ adb shell am broadcast -n dev.focuslock.phone/.CommandReceiver -a dev.focuslock.
 | `ALLOW` | Per-phone exceptions, e.g. YouTube on a family phone |
 | `LIMIT` | Daily minutes: `--ei youtube_minutes N` or `--ei shop_minutes N`. Stretch limit: `--ei stretch_minutes N` (any app, N minutes in a row, then a 2 minute break; 0 turns it off). Shopping apps (`SHOPPING`) share one limit and their sites are blocked in Chrome. Only the limits you name change. Limits need usage access first: `adb shell appops set dev.focuslock.phone GET_USAGE_STATS allow` |
 | `NIGHT` | Night mode hours: `--ei from 22 --ei to 6` (0-23; `--ei from -1` turns it off). Can't be changed once final lock is on. |
+| `FACE` | Face check: `--ez on true/false`, `--ei minutes N` (0, the default, only closes the app; N keeps it closed for N minutes), `--ef threshold 0.5` (how alike a face must be to the enrolled one, 0–1; lower closes more readily), `--es packages a,b` (default YouTube). With the final lock on it can only get stricter. Needs usage access (as for `LIMIT`) and an enrolled face, see below. |
 | `FINAL_LOCK` | **One way.** Turns off USB debugging and developer options for good; after this the limit can only go down. |
 
 **Installing an app later:** `RELEASE` → install it → `APPLY`.
+
+**Face check setup:** enroll the face to keep away, with only that person in front of the phone:
+```
+adb shell am start -n dev.focuslock.phone/.FaceEnroll                 # 20 samples; turn your head a little while it records
+adb shell am start -n dev.focuslock.phone/.FaceEnroll --ez add true   # more samples (other light, glasses), kept with the old ones
+adb shell am start -n dev.focuslock.phone/.FaceEnroll --ez test true  # live scores for every face in view; saves nothing
+adb logcat -s FocusLock                                               # "face check: 2 face(s), closest to enrolled 0.71 (closes at 0.50)"
+```
+Enrolling turns the check on. Use test mode with both people in view to pick the threshold: the enrolled face should score clearly above it and the other person clearly below. In tests on photos, the same person scored about 0.8 and different people under 0.15; a phone camera in dim light scores lower. Android only gives a service the camera if it was started while the app was on screen, so FocusLock starts it through an invisible screen (`FaceWatcher$Kick`) that opens and closes at once, at boot and whenever the camera was refused. On Android 12 and later the green camera dot shows while it looks.
 
 **Android 15 note:** a broadcast runs in the background without network access. So Private DNS (which Android checks over the network) only gets set when the app's screen is opened with `am start`.
 
@@ -694,6 +711,7 @@ The real lock is **who holds those passwords and keys**. While you can type the 
 | A device can set its own DNS on the home Wi-Fi | The router can't force DNS | The device lockdowns force it themselves |
 | iPad DFU restore | Apple allows it on any device | Takes a deliberate full wipe |
 | Android before `FINAL_LOCK` | USB debugging can release it | `FINAL_LOCK` |
+| Face check: sitting out of the front camera's view, or in the dark | It only sees what the camera sees | Nothing; a look-alike relative may also trip it (raise the threshold) |
 | YouTube's useful vs useless videos | Site blocks are all-or-nothing | The focus timer's judge, on the laptop |
 
 # Working on the codebase

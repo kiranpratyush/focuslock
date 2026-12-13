@@ -28,6 +28,12 @@ public class CommandReceiver extends BroadcastReceiver {
             if (result.isEmpty()) result = "Use --ei youtube_minutes N, --ei shop_minutes N, --ei chrome_minutes N or --ei stretch_minutes N";
         } else if (action.endsWith(".NIGHT")) {
             result = Night.set(context, intent.getIntExtra("from", -1), intent.getIntExtra("to", -1));
+        } else if (action.endsWith(".FACE")) {
+            result = Face.set(context,
+                    intent.hasExtra("on") ? Boolean.valueOf(intent.getBooleanExtra("on", false)) : null,
+                    intent.hasExtra("minutes") ? Integer.valueOf(intent.getIntExtra("minutes", 0)) : null,
+                    intent.hasExtra("threshold") ? Float.valueOf(intent.getFloatExtra("threshold", 0)) : null,
+                    intent.getStringExtra("packages"));
         } else if (action.endsWith(".FINAL_LOCK")) {
             result = Policy.finalLock(context);
         } else {

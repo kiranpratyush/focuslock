@@ -73,7 +73,7 @@ final class Stretch {
                 if (limit > 0 && v > now) { resting.add(label(c, p) + " until " + clock(c, v)); continue; }
                 // The daily limits run after this and suspend it again if they must.
                 ed.remove(k).putLong("reset:" + p, now);
-                if (owner && !Night.blocks(c, p)) setSuspended(c, p, false);
+                if (owner && !Night.blocks(c, p) && !Face.blocks(c, p)) setSuspended(c, p, false);
             }
         }
         ed.commit();
@@ -242,7 +242,7 @@ final class Stretch {
     // Test mode: end every break now.
     static void release(Context c) {
         for (String k : state(c).getAll().keySet())
-            if (k.startsWith("until:") && !Night.blocks(c, k.substring(6))) setSuspended(c, k.substring(6), false);
+            if (k.startsWith("until:") && !Night.blocks(c, k.substring(6)) && !Face.blocks(c, k.substring(6))) setSuspended(c, k.substring(6), false);
         state(c).edit().clear().commit();
     }
 }

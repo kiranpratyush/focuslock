@@ -72,7 +72,7 @@ final class Night {
     // run after this and suspend their apps again if they're over.
     static void end(Context c, Set<String> held) {
         Policy.prefs(c).edit().remove("night_pkgs").commit();
-        for (String p : held) if (!Stretch.cooling(c, p)) Stretch.setSuspended(c, p, false);
+        for (String p : held) if (!Stretch.cooling(c, p) && !Face.blocks(c, p)) Stretch.setSuspended(c, p, false);
         Log.i(Policy.TAG, "night mode off");
     }
 

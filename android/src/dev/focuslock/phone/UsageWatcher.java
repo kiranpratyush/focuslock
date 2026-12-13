@@ -77,6 +77,7 @@ public class UsageWatcher extends Service {
         // may need to suspend it again.
         String night = Night.check(c, owner);
         String stretch = Stretch.check(c, owner, counting);
+        Face.check(c);
         // A limit that was turned off must not leave its apps suspended.
         if (owner && yt <= 0) suspend(c, new String[] { YT }, false);
         if (owner && shop <= 0) suspend(c, Policy.SHOPPING, false);
@@ -125,7 +126,7 @@ public class UsageWatcher extends Service {
     // An app on a stretch-limit break, or held by night mode, stays suspended.
     static void suspend(Context c, String[] packages, boolean on) {
         for (String p : packages) {   // one by one: a missing app mustn't stop the rest
-            boolean s = on || Stretch.cooling(c, p) || Night.blocks(c, p);
+            boolean s = on || Stretch.cooling(c, p) || Night.blocks(c, p) || Face.blocks(c, p);
             try { Policy.dpm(c).setPackagesSuspended(Policy.admin(c), new String[] { p }, s); } catch (Exception ignored) { }
         }
     }

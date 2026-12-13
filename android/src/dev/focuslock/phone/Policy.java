@@ -118,6 +118,18 @@ final class Policy {
         return name + " limit: " + (minutes > 0 ? minutes + unit : "off") + "\n" + apply(c);
     }
 
+    // The face check needs the camera; a Device Owner can grant it itself.
+    static void grantCamera(Context c) {
+        try {
+            DevicePolicyManager dpm = dpm(c);
+            if (dpm.isDeviceOwnerApp(c.getPackageName()))
+                dpm.setPermissionGrantState(admin(c), c.getPackageName(), android.Manifest.permission.CAMERA,
+                        DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "can't grant the camera", e);
+        }
+    }
+
     static String setAllowed(Context c, String csv) {
         if (isFinal(c)) return "Refused: final lock is on.";
         java.util.Set<String> set = new java.util.HashSet<>();
@@ -165,6 +177,8 @@ final class Policy {
         try { dpm.setUninstallBlocked(a, CHROME, true); } catch (Exception ignored) { }
 
         UsageWatcher.start(c);
+        if (Face.on(c)) grantCamera(c);
+        FaceWatcher.start(c);
         int ytLimit = youtubeLimitMinutes(c);
         out.append("Active").append(isFinal(c) ? " (final lock)" : " (test mode: removable over USB)").append('\n')
            .append("• Installing apps: blocked\n")
@@ -177,6 +191,8 @@ final class Policy {
            .append(chromeLimitMinutes(c) > 0 ? "• Chrome limit: " + chromeLimitMinutes(c) + " min a day\n" : "")
            .append(Night.enabled(c) ? "• Night mode: " + Night.from(c) + ":00 to " + Night.to(c) + ":00, calls, WhatsApp, payments and rides only" + (Night.active(c) ? " (on now)" : "") + "\n" : "")
            .append(Stretch.limitMinutes(c) > 0 ? "• Stretch limit: " + Stretch.limitMinutes(c) + " min per app at a time, then a 2 min break\n" : "")
+           .append(Face.on(c) || !Face.enrolled(c).isEmpty() ? "• " + Face.status(c) + "\n" : "")
+           .append(Face.active(c) && !UsageWatcher.canCount(c) ? "! Usage access is off, so the face check can't tell which app is in front\n" : "")
            .append(UsageWatcher.canCount(c) || (ytLimit <= 0 && shopLimitMinutes(c) <= 0 && chromeLimitMinutes(c) <= 0 && Stretch.limitMinutes(c) <= 0) ? "" : "! Usage access is off, so limited apps stay blocked and the stretch limit can't count\n")
            .append("• Chrome: no Incognito, SafeSearch, blocked sites");
         return out.toString();
@@ -237,6 +253,7 @@ final class Policy {
         try { dpm.setPackagesSuspended(a, SHOPPING, false); } catch (Exception ignored) { }
         Stretch.release(c);
         Night.release(c);
+        Face.release(c);
         dpm.setApplicationRestrictions(a, CHROME, new Bundle());
         try { dpm.setUninstallBlocked(a, CHROME, false); } catch (Exception ignored) { }
         try { dpm.setGlobalPrivateDnsModeOpportunistic(a); } catch (Exception ignored) { }
