@@ -30,6 +30,7 @@ t ban tor "/usr/bin/tor (deleted)"
 t ok claude.exe /home/u/x/claude.exe   # some Linux tools are named .exe
 t ok bun.exe /home/u/x/bun.exe
 t ok brave /opt/brave-bin/brave
+t ok spotify /opt/spotify/spotify      # music stays allowed
 t ok bash /usr/bin/bash
 t ok dolphin /usr/bin/dolphin          # KDE's file manager, not the emulator
 t ok java /usr/bin/java
