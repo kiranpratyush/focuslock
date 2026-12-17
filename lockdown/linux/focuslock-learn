@@ -26,6 +26,8 @@ DRY=0; [[ ${1:-} == dry ]] && DRY=1
 
 log() { echo "$*"; logger -t focuslock-learn "$*" 2>/dev/null; }
 mkdir -p "$STATE"
+exec 9> "$STATE/lock"
+flock -n 9 || { echo "another focuslock-learn is running"; exit 0; }
 touch "$SEEN" "$PENDING" "$OUTBOX"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
