@@ -24,7 +24,8 @@ PENDING=$STATE/pending.tsv     # host  evidence             (waiting for the jud
 OUTBOX=$STATE/outbox           # domain category            (waiting for the enforcer)
 DRY=0; [[ ${1:-} == dry ]] && DRY=1
 
-log() { echo "$*"; logger -t focuslock-learn "$*" 2>/dev/null; }
+# Under systemd, stdout already goes to the journal: log once, not twice.
+log() { [[ -z ${INVOCATION_ID:-} ]] && echo "$*"; logger -t focuslock-learn "$*" 2>/dev/null; }
 mkdir -p "$STATE"
 exec 9> "$STATE/lock"
 flock -n 9 || { echo "another focuslock-learn is running"; exit 0; }
