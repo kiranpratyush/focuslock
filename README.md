@@ -23,12 +23,13 @@ Think of it as layers, from the outside in:
 Each layer covers a gap in the one outside it:
 - The router can't stop a device from using its own DNS, and does nothing on mobile data.
 - A device's lockdown works anywhere, but only blocks the sites on its lists.
+- So on the Linux laptop the list grows by itself: a [learner](#learned-sites-linux) asks an AI judge about the sites you visit and blocks the entertainment, adult and game ones.
 
 ## Contents
 
 - [Start here (new to the code?)](#start-here-new-to-the-code)
 - [Repository map](#repository-map)
-- **[The lockdown](#the-lockdown)**: [shared rules](#the-shared-rule-files), [Linux](#linux-lockdown), [Windows](#windows-lockdown), [Android](#android-lockdown), [iPad](#ipad-lockdown), [router](#router-layer), [time budgets](#time-budgets-x-on-the-laptop), [undoing it](#undoing-the-lockdown), [known gaps](#known-gaps)
+- **[The lockdown](#the-lockdown)**: [shared rules](#the-shared-rule-files), [Linux](#linux-lockdown), [learned sites](#learned-sites-linux), [Windows](#windows-lockdown), [Android](#android-lockdown), [iPad](#ipad-lockdown), [router](#router-layer), [time budgets](#time-budgets-x-on-the-laptop), [undoing it](#undoing-the-lockdown), [known gaps](#known-gaps)
 - [Working on the codebase](#working-on-the-codebase)
 
 ## Start here (new to the code?)
@@ -82,6 +83,7 @@ focuslock/
     ├── mirror-tlds.txt     the endings a "name.*" line expands to
     ├── banned-apps.txt     programs killed on sight on the laptops
     ├── budgets.txt         sites you may open for a daily time budget (laptops)
+    ├── learned-allow.txt   sites the learner must never block (laptops)
     ├── linux/              root systemd service, enforcer script, polkit rule, pacman hook
     ├── windows/            SYSTEM scheduled task, enforcer script
     └── ios/                iPad: supervision and lock profiles via pymobiledevice3
@@ -117,6 +119,7 @@ Every platform reads the same lists from `lockdown/`, so a site added once is bl
 | `blocklist-pc.txt` | Same format, with `name.*` (as above). | Linux and Windows only, added to `blocklist.txt`: torrent sites, their mirrors and game repack sites. Kept off the phones because their Chrome list is almost at its 1000-site limit. The hosts file blocks every entry; Chrome reads the first 1000, so keep `blocklist.txt` + the expanded `blocklist-pc.txt` under that. |
 | `banned-apps.txt` | One program name per line | Linux (killed if the process name matches), Windows (blocked from starting through Image File Execution Options, and killed) |
 | `banned-paths.txt` | One piece of a path per line | Linux and Windows: anything running from a matching folder is killed (catches games not named in `banned-apps.txt`) |
+| `learned-allow.txt` | One domain per line; covers its subdomains too | Linux: sites the [learner](#learned-sites-linux) never blocks, and the way to undo a wrong learned block |
 | `budgets.txt` | `name  minutes-a-day  minutes-per-open  domains...` | Linux and Windows: sites you may open for a limited time (see [time budgets](#time-budgets-x-on-the-laptop)) |
 
 The Android app has its own list of hidden apps and the iPad its own list of blocked app IDs, because those are app package/bundle IDs rather than domains: `HIDDEN` in `android/src/dev/focuslock/phone/Policy.java` and `BLOCKED_APPS` in `lockdown/ios/profiles.py`.
@@ -129,10 +132,11 @@ The Android app has its own list of hidden apps and the iPad its own list of blo
 
 What `install.sh` does, step by step:
 1. Uninstalls escape-route packages (Tor, Firefox, LibreWolf, Mullvad Browser).
-2. Copies the three rule files to `/etc/focuslock-lockdown/`. It also records your current browser extensions as the only ones allowed, then makes the folder immutable.
+2. Copies the rule files to `/etc/focuslock-lockdown/`. It also records your current browser extensions as the only ones allowed, then makes the folder immutable.
 3. Installs:
    - `focuslock-enforce` → `/usr/local/sbin/`: the enforcer.
    - `focuslock-x` → `/usr/local/bin/`: opens a time budget.
+   - `focuslock-learn` → `/usr/local/bin/`, with `focuslock-learn.service` and `.timer` → `/etc/systemd/user/`: the [learner](#learned-sites-linux), enabled for every user.
    - `focuslock-ban.hook` → `/etc/pacman.d/hooks/`: pacman refuses to install banned packages.
    - `focuslock-games.hook` → `/etc/pacman.d/hooks/`: pacman refuses to install games, launchers, Wine and emulators.
    - `focuslock-lockdown.service` → systemd, with `Restart=always` and `RefuseManualStop=yes`, so `systemctl stop` is refused.
@@ -143,7 +147,8 @@ What `install.sh` does, step by step:
 
 | Function | What it enforces |
 |---|---|
-| `apply_hosts` | A marked block in `/etc/hosts` pointing every blocked domain (and `www.`/`m.`) at `0.0.0.0` |
+| `take_learned` | Moves the learner's verdicts from `/run/focuslock-lockdown/learn-*` into `/var/lib/focuslock-lockdown/learned.txt` (see [learned sites](#learned-sites-linux)) |
+| `apply_hosts` | A marked block in `/etc/hosts` pointing every blocked domain, and every learned one (and `www.`/`m.`), at `0.0.0.0` |
 | `apply_dns` | NetworkManager global DNS = CleanBrowsing, plus an **nftables** table `inet focuslock` that rewrites *every* outgoing port-53 query to CleanBrowsing, drops IPv6 DNS, DNS-over-TLS (port 853) and the well-known DoH servers |
 | `apply_browser_policy` | Managed policy JSON for Chromium, Chrome, Brave and Edge: URL blocklist, no Incognito/guest/new profiles, DoH off, SafeSearch, YouTube Restricted Mode, Tor and Brave VPN off, no new extensions |
 | `kill_banned` | `kill -9` any process whose name or executable is in `banned-apps.txt` (no case), that runs from a folder in `banned-paths.txt`, or that looks like Tor/Mullvad Browser |
@@ -152,6 +157,37 @@ What `install.sh` does, step by step:
 The helper `put` writes a file only when it changed, logs `restored <file>` to the journal, and sets it immutable again. That is why hand edits come back within 30 seconds. See it working with `journalctl -t focuslock-lockdown`.
 
 **Remove:** `sudo bash lockdown/linux/uninstall.sh`. It needs root, on purpose.
+
+## Learned sites (Linux)
+
+The lists above only block sites someone thought of. The learner adds the rest: every 30 minutes it looks at the sites you visited and blocks the ones that are **entertainment, adult content or games**.
+
+```
+your user (focuslock-learn.timer)                     root (focuslock-enforce, every 30 s)
+  Brave/Chromium history + downloads
+  → new hosts, minus already judged / blocked / allowed
+  → judge (claude -p or agy -p): one category per host
+  → entertainment/adult/games → /run/focuslock-lockdown/learn-*  →  checks each line again
+                                                                     → /var/lib/focuslock-lockdown/learned.txt
+                                                                     → /etc/hosts
+```
+
+- **It only grows.** The learner runs as you, because it needs your browser history and your judge login, so you could feed it anything. That's safe: the inbox can only *add* blocks. `learned.txt` belongs to root, and the enforcer only appends to it. Stopping the timer stops the learning, but nothing that's blocked comes back.
+- **What counts:** video/TV/anime streaming, social feeds, memes, piracy of video, games or software (entertainment); porn and sexual content (adult); online games, stores, repacks, cheats, emulators and ROMs (games). Work, docs, news, books (pirated ones too), music and shopping are `ok`, and so is anything the judge isn't sure of. The prompt is in `focuslock-learn`.
+- **What gets blocked** is the whole site (`watch.example.to` → `example.to`), except on shared hosts like `blogspot.com` or `github.io`, where only that one site is blocked. Learned sites go into the hosts file only, not the browser policy, because Chrome reads at most 1000 sites there.
+- **Each host is judged once.** Verdicts are kept in `~/.local/state/focuslock-learn/seen.tsv`, so a run usually asks about only a few new hosts. The first run looks back 7 days.
+- **Phones and the iPad don't learn.** To block a learned site there too, copy it from `learned.txt` into `blocklist-mobile.txt` by hand.
+
+| Command | What it does |
+|---|---|
+| `focuslock-learn dry` | Judges your recent sites and prints the verdicts, blocks nothing |
+| `journalctl -t focuslock-learn` | Each run: how many it judged, what it blocked |
+| `journalctl -t focuslock-lockdown -g learned` | What the enforcer accepted |
+| `sudo cat /var/lib/focuslock-lockdown/learned.txt` | Everything learned so far: `domain category date` |
+
+**Settings** go in `~/.config/focuslock/learn.conf` (shell syntax): `JUDGE=claude` or `JUDGE=agy`, `JUDGE_MODEL=haiku` (default: the CLI's own default), `BATCH=60` hosts per call, `MAX_PER_RUN=240`.
+
+**A wrong block:** add the site to `lockdown/learned-allow.txt` and re-run `install.sh`. It needs root, on purpose. The enforcer then leaves it out of the hosts file and never learns it again.
 
 ## Windows lockdown
 
@@ -322,6 +358,8 @@ The real lock is **who holds those passwords and keys**. While you can type the 
 | Android before `FINAL_LOCK` | USB debugging can release it | `FINAL_LOCK` |
 | Face check: sitting out of the front camera's view, or in the dark | It only sees what the camera sees | Nothing; a look-alike relative may also trip it (raise the threshold) |
 | YouTube's useful vs useless videos | Site blocks are all-or-nothing | Nothing; YouTube is blocked outright |
+| A new site you never open in Brave/Chromium | The learner only sees browser history | The DNS filter (adult sites) |
+| The learner on Windows | Not written yet | The fixed lists |
 
 # Working on the codebase
 

@@ -6,6 +6,10 @@ chattr -i /etc/systemd/system/focuslock-lockdown.service /etc/polkit-1/rules.d/0
 rm -f /etc/polkit-1/rules.d/00-focuslock-lockdown.rules
 systemctl disable focuslock-lockdown.service
 systemctl kill focuslock-lockdown.service
+systemctl --global disable focuslock-learn.timer 2>/dev/null
+[[ -n ${SUDO_USER:-} ]] && systemctl --user -M "$SUDO_USER@" stop focuslock-learn.timer 2>/dev/null
+chattr -i /usr/local/bin/focuslock-learn /etc/systemd/user/focuslock-learn.{service,timer} 2>/dev/null
+rm -f /usr/local/bin/focuslock-learn /etc/systemd/user/focuslock-learn.{service,timer}
 f=(/usr/local/sbin/focuslock-enforce /etc/pacman.d/hooks/00-focuslock-ban.hook /etc/pacman.d/hooks/00-focuslock-games.hook
    /etc/systemd/system/focuslock-lockdown.service /etc/NetworkManager/conf.d/99-focuslock-dns.conf
    /etc/{chromium,brave}/policies/managed/focuslock.json /etc/opt/{chrome,edge}/policies/managed/focuslock.json

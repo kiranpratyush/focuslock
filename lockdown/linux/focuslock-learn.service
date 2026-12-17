@@ -1,0 +1,7 @@
+[Unit]
+Description=FocusLock learner: judge the sites you visited, block entertainment, adult and games
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/focuslock-learn
+Nice=10

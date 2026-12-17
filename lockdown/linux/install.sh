@@ -17,7 +17,7 @@ echo "== copying rules to /etc/focuslock-lockdown"
 mkdir -p /etc/focuslock-lockdown
 chattr -i /etc/focuslock-lockdown/* 2>/dev/null || true
 cp "$here/../blocklist.txt" "$here/../blocklist-pc.txt" "$here/../mirror-tlds.txt" \
-   "$here/../banned-apps.txt" "$here/../banned-paths.txt" /etc/focuslock-lockdown/
+   "$here/../banned-apps.txt" "$here/../banned-paths.txt" "$here/../learned-allow.txt" /etc/focuslock-lockdown/
 if (( budgets )); then
   cp "$here/../budgets.txt" /etc/focuslock-lockdown/
 else
@@ -39,6 +39,12 @@ install -Dm755 "$here/focuslock-enforce" /usr/local/sbin/focuslock-enforce
 install -Dm644 "$here/focuslock-ban.hook" /etc/pacman.d/hooks/00-focuslock-ban.hook
 install -Dm644 "$here/focuslock-games.hook" /etc/pacman.d/hooks/00-focuslock-games.hook
 install -Dm644 "$here/focuslock-lockdown.service" /etc/systemd/system/focuslock-lockdown.service
+# The learner runs as you (it needs your browser history and your judge login).
+chattr -i /usr/local/bin/focuslock-learn /etc/systemd/user/focuslock-learn.{service,timer} 2>/dev/null || true
+install -Dm755 "$here/focuslock-learn" /usr/local/bin/focuslock-learn
+install -Dm644 "$here/focuslock-learn.service" /etc/systemd/user/focuslock-learn.service
+install -Dm644 "$here/focuslock-learn.timer" /etc/systemd/user/focuslock-learn.timer
+chattr +i /usr/local/bin/focuslock-learn /etc/systemd/user/focuslock-learn.{service,timer}
 chattr -i /etc/polkit-1/rules.d/00-focuslock-lockdown.rules 2>/dev/null || true
 install -Dm644 "$here/focuslock-lockdown.rules" /etc/polkit-1/rules.d/00-focuslock-lockdown.rules
 chattr +i /usr/local/sbin/focuslock-enforce /etc/pacman.d/hooks/00-focuslock-ban.hook \
@@ -49,6 +55,15 @@ systemctl start focuslock-lockdown.service
 systemctl kill focuslock-lockdown.service   # restarts it (Restart=always) with the new script
 
 /usr/local/sbin/focuslock-enforce once
+
+echo "== starting the learner timer"
+systemctl --global enable focuslock-learn.timer
+if [[ -n $user ]]; then
+  systemctl --user -M "$user@" daemon-reload 2>/dev/null
+  systemctl --user -M "$user@" restart focuslock-learn.timer 2>/dev/null \
+    || echo "   (it starts at your next login)"
+fi
 echo
 echo "Done. Restart your browser, then check chrome://policy."
 echo "Test: open youtube.com (blocked), run 'tor' (killed), 'resolvectl query pornhub.com'."
+echo "Learner: 'focuslock-learn dry' shows what it would block; 'journalctl -t focuslock-learn' its runs."

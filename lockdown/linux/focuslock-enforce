@@ -11,6 +11,7 @@ MARK_END="# <<< focuslock lockdown <<<"
 RUN=/run/focuslock-lockdown        # requests from your user: <name>.open
 STATE=/var/lib/focuslock-lockdown  # time used today, root-only
 OPEN_DOMAINS=""                    # budget domains open right now
+LEARNED=$STATE/learned.txt         # sites focuslock-learn judged: "domain category date"
 
 # Blocked domains (blocklist.txt and the laptop-only blocklist-pc.txt), minus
 # any budget domains that are open right now. "name.*" expands to the name
@@ -43,7 +44,7 @@ put() { # put <dest> <content>: write only when different, keep it immutable
 
 apply_hosts() {
   local block="" d
-  for d in $(domains); do
+  for d in $(domains) $(learned); do
     block+="0.0.0.0 $d"$'\n'"0.0.0.0 www.$d"$'\n'"0.0.0.0 m.$d"$'\n'
   done
   local base
@@ -221,6 +222,50 @@ load_banned() {
   done < <(list banned-paths.txt)
 }
 
+# Learned sites (see focuslock-learn), minus learned-allow.txt. Only in the
+# hosts file: the browser policy's URLBlocklist is near Chrome's 1000-site limit.
+learned() {
+  [[ -f $LEARNED ]] || return 0
+  awk 'NR == FNR { ok[$1] = 1; next }
+       { d = $1; while (index(d, ".")) { if (d in ok) next; sub(/^[^.]*\./, "", d) } print $1 }' \
+    <(list learned-allow.txt) "$LEARNED" | awk '!seen[$0]++'
+}
+
+# allowed <domain>: it, or a parent of it, is in learned-allow.txt.
+allowed() {
+  local d=$1
+  while [[ $d == *.* ]]; do
+    list learned-allow.txt | grep -qxF "$d" && return 0
+    d=${d#*.}
+  done
+  return 1
+}
+
+# focuslock-learn runs as your user and leaves "domain category" lines in
+# $RUN/learn-*. Valid ones go into learned.txt, which only ever grows: your
+# user can add blocks this way but never remove one.
+take_learned() {
+  mkdir -p -m 700 "$STATE"; mkdir -p "$RUN"; chmod 1733 "$RUN"
+  local f d cat rest added="" day
+  day=$(date +%F)
+  for f in "$RUN"/learn-*; do
+    [[ -e $f || -L $f ]] || continue
+    if [[ -f $f && ! -L $f ]]; then
+      while read -r d cat rest; do
+        d=${d,,}; d=${d#www.}; d=${d#m.}
+        [[ ${#d} -le 253 && $d =~ ^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$ ]] || continue
+        [[ $cat == entertainment || $cat == adult || $cat == games ]] || continue
+        allowed "$d" && continue
+        awk -v d="$d" '$1 == d { found = 1; exit } END { exit !found }' "$LEARNED" 2>/dev/null && continue
+        echo "$d $cat $day" >> "$LEARNED"; added+=" $d"
+      done < <(head -c 65536 "$f")
+    fi
+    rm -f "$f"
+  done
+  [[ -n $added ]] && logger -t focuslock-lockdown "learned:$added"
+  return 0
+}
+
 # Runs every 5 seconds, so it must not start a program per process: one find
 # reads every executable link, and bash reads the names itself.
 kill_banned() {
@@ -234,7 +279,7 @@ kill_banned() {
   done < <(find /proc/[0-9]*/exe -maxdepth 0 -printf '%h %l\n' 2>/dev/null)
 }
 
-pass() { apply_hosts; apply_dns; apply_browser_policy; load_banned; kill_banned; }
+pass() { take_learned; apply_hosts; apply_dns; apply_browser_policy; load_banned; kill_banned; }
 
 if [[ ${1:-} == once ]]; then budget_tick 0; pass; exit 0; fi
 while true; do

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks which programs the enforcer would kill. Kills nothing, needs no root.
+# Checks which programs the enforcer would kill, and which learned sites it
+# would take. Kills and blocks nothing, needs no root.
 here=$(cd "$(dirname "$0")" && pwd)
 SRC=$here/..
 # Only the matching functions, not the enforcement loop.
@@ -36,5 +37,24 @@ t ok nox /usr/bin/python3              # a Python tool
 t ok guessing_game /home/u/rust/guessing_game/target/debug/guessing_game
 t ok kworker/0:1 ""
 t ok focuslock /usr/bin/python3
+
+# Learned sites: only valid, non-allowed domains get in, and only once.
+STATE=$(mktemp -d); RUN=$STATE/run; LEARNED=$STATE/learned.txt
+trap 'rm -rf "$STATE"' EXIT
+logger() { :; }
+take_learned
+printf '%s\n' "WWW.CatFlix.mov entertainment" "fmhy.net games" "mail.google.com adult" \
+  "spotify.com entertainment" "bad domain entertainment" "x.com; rm -rf / adult" \
+  "notreal.com ok" "pornsite.example adult" "catflix.mov entertainment" > "$RUN/learn-1"
+ln -s /etc/passwd "$RUN/learn-2"
+take_learned
+want="catflix.mov fmhy.net pornsite.example"
+got=$(learned | paste -sd' ')
+[[ $got == "$want" ]] || { echo "FAIL learned: want '$want' got '$got'"; fails=$((fails + 1)); }
+compgen -G "$RUN/learn-*" >/dev/null && { echo "FAIL learn-* files left in $RUN"; fails=$((fails + 1)); }
+echo "fmhy.net" > "$STATE/allow"; SRC_SAVE=$SRC; SRC=$STATE; cp "$STATE/allow" "$SRC/learned-allow.txt"
+got=$(learned | paste -sd' '); SRC=$SRC_SAVE
+[[ $got == "catflix.mov pornsite.example" ]] || { echo "FAIL allow-listed site still learned: $got"; fails=$((fails + 1)); }
+
 (( fails == 0 )) && echo "lockdown matching: all passed"
 exit $(( fails > 0 ))

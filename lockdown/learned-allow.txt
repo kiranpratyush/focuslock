@@ -1,0 +1,40 @@
+# Sites the learner never blocks, whatever the judge says (laptops).
+# One domain per line; it covers every subdomain too (google.com covers
+# mail.google.com). To undo a wrong learned block, add the site here and
+# re-run the installer. Lines starting with # are ignored.
+
+# the judge itself, and what it needs
+anthropic.com
+claude.ai
+claude.com
+google.com
+googleapis.com
+gstatic.com
+
+# work and learning
+github.com
+githubusercontent.com
+gitlab.com
+stackoverflow.com
+stackexchange.com
+wikipedia.org
+mozilla.org
+developer.apple.com
+microsoft.com
+archlinux.org
+omarchy.org
+leetcode.com
+medium.com
+
+# music (allowed on purpose)
+spotify.com
+scdn.co
+jiosaavn.com
+gaana.com
+
+# everyday
+whatsapp.com
+whatsapp.net
+gmail.com
+amazon.in
+flipkart.com
