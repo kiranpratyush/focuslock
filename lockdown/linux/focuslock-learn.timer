@@ -1,9 +1,9 @@
 [Unit]
-Description=Run the FocusLock learner every 30 minutes
+Description=Run the FocusLock learner every 5 minutes
 
 [Timer]
-OnBootSec=5min
-OnUnitActiveSec=30min
+OnBootSec=2min
+OnUnitActiveSec=5min
 Persistent=true
 
 [Install]

@@ -160,10 +160,10 @@ The helper `put` writes a file only when it changed, logs `restored <file>` to t
 
 ## Learned sites (Linux)
 
-The lists above only block sites someone thought of. The learner adds the rest: every 30 minutes it looks at the sites you visited and blocks the ones that are **entertainment, adult content or games**.
+The lists above only block sites someone thought of. The learner adds the rest: every 5 minutes it looks at the sites you visited and blocks the ones that are **entertainment, adult content or games**.
 
 ```
-your user (focuslock-learn.timer)                     root (focuslock-enforce, every 30 s)
+your user (focuslock-learn.timer, every 5 min)       root (focuslock-enforce, every 30 s)
   Brave/Chromium history + downloads
   → new hosts, minus already judged / blocked / allowed
   → judge (claude -p or agy -p): one category per host

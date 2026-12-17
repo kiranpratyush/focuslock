@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FocusLock learner (runs as your user from focuslock-learn.timer, every 30 min).
+# FocusLock learner (runs as your user from focuslock-learn.timer, every 5 min).
 # Reads the sites you visited in Brave/Chromium/Chrome (and what you downloaded
 # from them), asks a judge (claude or agy) which are entertainment, adult or
 # games, and hands those to the root enforcer, which blocks them for good.
