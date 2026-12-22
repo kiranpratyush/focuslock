@@ -78,7 +78,7 @@ focuslock/
 │       └── AdminReceiver.java   the Device Admin hook Android needs
 └── lockdown/               the always-on lockdown
     ├── blocklist.txt       sites blocked everywhere (one domain per line)
-    ├── blocklist-mobile.txt  sites blocked on phones, tablets and the iPad only (Z-Library, FMHY, ...)
+    ├── blocklist-mobile.txt  sites blocked on phones, tablets and the iPad only (Z-Library, ...)
     ├── blocklist-pc.txt    sites blocked on the laptops only (torrent sites and their mirrors)
     ├── mirror-tlds.txt     the endings a "name.*" line expands to
     ├── banned-apps.txt     programs killed on sight on the laptops
@@ -116,7 +116,7 @@ Every platform reads the same lists from `lockdown/`, so a site added once is bl
 |---|---|---|
 | `blocklist.txt` | One domain per line, `#` comments. `www.` and `m.` are added automatically. | Linux and Windows (hosts file + browser `URLBlocklist`), Android (Chrome `URLBlocklist`; packed into the APK by `build.sh`), iPad (web filter deny list) |
 | `blocklist-mobile.txt` | Same format; a path after the domain (`rentry.co/fmhy`) blocks only that part of a site. | Android and iPad only, added to `blocklist.txt`. The laptops leave these open. `name.*` blocks the name under every ending in `mirror-tlds.txt`, for mirror sites that keep moving. Chrome reads at most 1000 sites in all. |
-| `blocklist-pc.txt` | Same format, with `name.*` (as above). | Linux and Windows only, added to `blocklist.txt`: torrent sites, their mirrors and game repack sites. Kept off the phones because their Chrome list is almost at its 1000-site limit. The hosts file blocks every entry; Chrome reads the first 1000, so keep `blocklist.txt` + the expanded `blocklist-pc.txt` under that. |
+| `blocklist-pc.txt` | Same format, with `name.*` (as above). | Linux and Windows only, added to `blocklist.txt`: torrent sites, their mirrors, game repack sites and FMHY. Kept off the phones because their Chrome list is almost at its 1000-site limit. The hosts file blocks every entry; Chrome reads the first 1000, so keep `blocklist.txt` + the expanded `blocklist-pc.txt` under that. |
 | `banned-apps.txt` | One program name per line | Linux (killed if the process name matches), Windows (blocked from starting through Image File Execution Options, and killed) |
 | `banned-paths.txt` | One piece of a path per line | Linux and Windows: anything running from a matching folder is killed (catches games not named in `banned-apps.txt`) |
 | `learned-allow.txt` | One domain per line; covers its subdomains too | Linux: sites the [learner](#learned-sites-linux) never blocks, and the way to undo a wrong learned block |
@@ -160,10 +160,10 @@ The helper `put` writes a file only when it changed, logs `restored <file>` to t
 
 ## Learned sites (Linux)
 
-The lists above only block sites someone thought of. The learner adds the rest: every 5 minutes it looks at the sites you visited and blocks the ones that are **entertainment, adult content or games**.
+The lists above only block sites someone thought of. The learner adds the rest: every minute it looks at the sites you visited and blocks the ones that are **entertainment, adult content or games**.
 
 ```
-your user (focuslock-learn.timer, every 5 min)       root (focuslock-enforce, every 30 s)
+your user (focuslock-learn.timer, every minute)      root (focuslock-enforce, every 30 s)
   Brave/Chromium history + downloads
   → new hosts, minus already judged / blocked / allowed
   → judge (claude -p or agy -p): one category per host
@@ -173,9 +173,10 @@ your user (focuslock-learn.timer, every 5 min)       root (focuslock-enforce, ev
 ```
 
 - **It only grows.** The learner runs as you, because it needs your browser history and your judge login, so you could feed it anything. That's safe: the inbox can only *add* blocks. `learned.txt` belongs to root, and the enforcer only appends to it. Stopping the timer stops the learning, but nothing that's blocked comes back.
-- **What counts:** movies, series, anime and other video, including streaming, download and torrent sites for them (entertainment); porn and sexual content (adult); online games, stores, repacks, cheats, emulators and ROMs (games). Work, docs, news, books (pirated ones too), social media, shopping and **music** are `ok`: Spotify is also in `learned-allow.txt`, so it is never blocked whatever the judge says. So is anything the judge isn't sure of. The prompt is in `focuslock-learn`.
+- **What counts:** movies, series, anime and other video, including streaming, download and torrent sites for them, and sites that list those (entertainment); porn and sexual content (adult); online games, stores, repacks, cheats, emulators and ROMs (games). Work, docs, news, books (pirated ones too), social media, shopping and **music** are `ok`: Spotify is also in `learned-allow.txt`, so it is never blocked whatever the judge says. So is anything the judge isn't sure of. The prompt is in `focuslock-learn`.
 - **What gets blocked** is the whole site (`watch.example.to` → `example.to`), except on shared hosts like `blogspot.com` or `github.io`, where only that one site is blocked. Learned sites go into the hosts file only, not the browser policy, because Chrome reads at most 1000 sites there.
 - **Each host is judged once.** Verdicts are kept in `~/.local/state/focuslock-learn/seen.tsv`, so a run usually asks about only a few new hosts. The first run looks back 7 days.
+- **Open tabs stop too.** When a site is learned, the enforcer closes all the browsers' connections, twice, a minute apart. The blocked site can't come back; other tabs reconnect, but a download or call in the browser may break off.
 - **Phones and the iPad don't learn.** To block a learned site there too, copy it from `learned.txt` into `blocklist-mobile.txt` by hand.
 
 | Command | What it does |

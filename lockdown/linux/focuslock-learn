@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# FocusLock learner (runs as your user from focuslock-learn.timer, every 5 min).
+# FocusLock learner (runs as your user from focuslock-learn.timer, every minute).
 # Reads the sites you visited in Brave/Chromium/Chrome (and what you downloaded
 # from them), asks a judge (claude or agy) which are entertainment, adult or
 # games, and hands those to the root enforcer, which blocks them for good.
@@ -60,7 +60,9 @@ for db in "$HOME"/.config/{BraveSoftware/Brave-Browser,chromium,google-chrome}/*
         if (t == "page: ") t = "page: (no title)"
         print h "\t" t
       }' >> "$tmp/new"
-  echo "$now" > "$mark"
+  # Browsers save visits to disk some seconds late, so the next run looks at the
+  # last 2 minutes again. Hosts already judged are skipped below.
+  echo $(( now - 120 * 1000000 )) > "$mark"
 done
 
 # Drop hosts already judged, already blocked (the hosts file), or allowed;
@@ -83,7 +85,7 @@ done
 mv "$tmp/pending" "$PENDING"
 
 hosts=$(cut -f1 "$PENDING" | awk '!s[$0]++' | head -n "$MAX_PER_RUN")
-[[ -z $hosts ]] && { log "nothing new to judge"; exit 0; }
+[[ -z $hosts && ! -s $OUTBOX ]] && { [[ -t 1 ]] && echo "nothing new to judge"; exit 0; }
 
 # --- 2. judge, in batches ---
 prompt() {
@@ -96,6 +98,9 @@ Give each host one category:
 - entertainment: movies, TV series, web series, anime and other video:
   streaming sites, movie/series download and torrent sites, sites that
   exist to hand out movie-streaming apps, and file hosts used for those.
+  Also sites whose purpose is to list or link to such sites (indexes, mirror
+  lists, "best free streaming sites" pages), even if they list other things
+  too. Search engines, forums, news and code hosts are not such sites.
   General app stores and APK mirrors are ok.
 - adult: porn, nudity, sexual content, escorts, hookup or adult dating
   (a movie site is entertainment, not adult, unless it is porn).
@@ -132,7 +137,7 @@ judge() { # judge <input file> → verdict lines on stdout
 
 day=$(date +%F); judged=0; blocked=()
 while IFS= read -r chunk; do
-  [[ -s $chunk ]] || continue
+  [[ -n $hosts && -s $chunk ]] || continue   # no hosts: only the outbox to hand over
   awk -F'\t' 'NR == FNR { want[$1] = 1; next }
               ($1 in want) { e[$1] = e[$1] (e[$1] ? " | " : "") $2; if (!o[$1]++) order[++n] = $1 }
               END { for (i = 1; i <= n; i++) print order[i] "  ::  " e[order[i]] }' \

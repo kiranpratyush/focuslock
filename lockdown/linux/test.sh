@@ -57,5 +57,16 @@ echo "fmhy.net" > "$STATE/allow"; SRC_SAVE=$SRC; SRC=$STATE; cp "$STATE/allow" "
 got=$(learned | paste -sd' '); SRC=$SRC_SAVE
 [[ $got == "catflix.mov pornsite.example" ]] || { echo "FAIL allow-listed site still learned: $got"; fails=$((fails + 1)); }
 
+# Which connections are cut: the browsers', not other programs' or localhost ones.
+got=$(browser_ports <<'EOF' | paste -sd' '
+tcp ESTAB 0 0 192.168.0.5:40001 104.21.16.1:443 users:(("brave",pid=1,fd=2))
+udp ESTAB 0 0 192.168.0.5%wlan0:40002 104.21.16.1:443 users:(("chromium",pid=1,fd=3))
+tcp ESTAB 0 0 [2401::5]:40003 [2606:4700::1]:443 users:(("brave",pid=1,fd=4))
+tcp ESTAB 0 0 127.0.0.1:40004 127.0.0.1:5173 users:(("brave",pid=1,fd=5))
+tcp ESTAB 0 0 192.168.0.5:40005 160.79.104.10:443 users:(("claude",pid=2,fd=2))
+EOF
+)
+[[ $got == "40001 40002 40003" ]] || { echo "FAIL connections to cut: $got"; fails=$((fails + 1)); }
+
 (( fails == 0 )) && echo "lockdown matching: all passed"
 exit $(( fails > 0 ))

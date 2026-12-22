@@ -107,6 +107,14 @@ filelist.io
 1tamilblasters.com
 tamilblasters.com
 
+# FMHY (the index of streaming and download sites) and its mirrors. Its GitHub
+# and rentry pages stay open: the hosts file can't block part of a site.
+fmhy.net
+fmhy.pages.dev
+fmhy.vercel.app
+fmhy.xyz
+fmhy.github.io
+
 # game repacks (their downloads are torrents)
 fitgirl-repacks.site
 dodi-repacks.site

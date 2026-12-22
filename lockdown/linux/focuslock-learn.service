@@ -5,3 +5,5 @@ Description=FocusLock learner: judge the sites you visited, block entertainment,
 Type=oneshot
 ExecStart=/usr/local/bin/focuslock-learn
 Nice=10
+# It runs every minute: keep systemd's Starting/Finished lines out of the journal.
+LogLevelMax=notice

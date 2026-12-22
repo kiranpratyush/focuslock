@@ -11,6 +11,7 @@ MARK_END="# <<< focuslock lockdown <<<"
 RUN=/run/focuslock-lockdown        # requests from your user: <name>.open
 STATE=/var/lib/focuslock-lockdown  # time used today, root-only
 OPEN_DOMAINS=""                    # budget domains open right now
+CUT=0                              # passes left in which to cut browser connections
 LEARNED=$STATE/learned.txt         # sites focuslock-learn judged: "domain category date"
 
 # Blocked domains (blocklist.txt and the laptop-only blocklist-pc.txt), minus
@@ -262,8 +263,34 @@ take_learned() {
     fi
     rm -f "$f"
   done
-  [[ -n $added ]] && logger -t focuslock-lockdown "learned:$added"
+  [[ -n $added ]] && { CUT=3; logger -t focuslock-lockdown "learned:$added"; }
   return 0
+}
+
+# browser_ports: local ports of the browsers' connections to other machines,
+# from "ss -Htunp" output on stdin.
+browser_ports() {
+  awk '/users:\(\("(brave|chrome|chromium|msedge)"/ && $6 !~ /^(127\.|\[::1\]|\[::ffff:127\.)/ {
+         sub(/^.*:/, "", $5); if ($5 ~ /^[0-9]+$/) print $5 }' | sort -un
+}
+
+# After a new site is learned, close every browser connection, so a tab that is
+# already playing has to look the site up again and fails. The other tabs
+# reconnect. We can't close just that site's: its address is often a shared
+# Cloudflare one. Done twice, a minute apart, because browsers remember
+# addresses for about a minute.
+cut_browsers() {
+  (( CUT > 0 )) || return 0
+  if (( CUT != 2 )); then
+    resolvectl flush-caches 2>/dev/null
+    local ports
+    ports=$(ss -Htunp 2>/dev/null | browser_ports | sed 's/^/sport = :/' | paste -sd'|' | sed 's/|/ or /g')
+    if [[ -n $ports ]]; then
+      ss -K -tun "( $ports )" >/dev/null 2>&1
+      logger -t focuslock-lockdown "closed the browsers' open connections"
+    fi
+  fi
+  CUT=$((CUT - 1))
 }
 
 # Runs every 5 seconds, so it must not start a program per process: one find
@@ -279,7 +306,7 @@ kill_banned() {
   done < <(find /proc/[0-9]*/exe -maxdepth 0 -printf '%h %l\n' 2>/dev/null)
 }
 
-pass() { take_learned; apply_hosts; apply_dns; apply_browser_policy; load_banned; kill_banned; }
+pass() { take_learned; apply_hosts; cut_browsers; apply_dns; apply_browser_policy; load_banned; kill_banned; }
 
 if [[ ${1:-} == once ]]; then budget_tick 0; pass; exit 0; fi
 while true; do
