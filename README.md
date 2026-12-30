@@ -156,7 +156,7 @@ What `install.sh` does, step by step:
 
 The helper `put` writes a file only when it changed, logs `restored <file>` to the journal, and sets it immutable again. That is why hand edits come back within 30 seconds. See it working with `journalctl -t focuslock-lockdown`.
 
-**Remove:** `sudo bash lockdown/linux/uninstall.sh`. It needs root, on purpose.
+**Remove:** `sudo bash lockdown/linux/uninstall.sh`. It needs root, on purpose. It leaves `/var/lib/focuslock-lockdown/learned.txt` behind for a later reinstall.
 
 ## Learned sites (Linux)
 
@@ -176,6 +176,8 @@ your user (focuslock-learn.timer, every minute)      root (focuslock-enforce, ev
 - **What counts:** movies, series, anime and other video, including streaming, download and torrent sites for them, and sites that list those (entertainment); porn and sexual content (adult); online games, stores, repacks, cheats, emulators and ROMs (games). Work, docs, news, books (pirated ones too), social media, shopping and **music** are `ok`: Spotify is also in `learned-allow.txt`, so it is never blocked whatever the judge says. So is anything the judge isn't sure of. The prompt is in `focuslock-learn`.
 - **What gets blocked** is the whole site (`watch.example.to` → `example.to`), except on shared hosts like `blogspot.com` or `github.io`, where only that one site is blocked. Learned sites go into the hosts file only, not the browser policy, because Chrome reads at most 1000 sites there.
 - **Each host is judged once.** Verdicts are kept in `~/.local/state/focuslock-learn/seen.tsv`, so a run usually asks about only a few new hosts. The first run looks back 7 days.
+- **Blocks come back after a reinstall.** Every run compares all the bad verdicts in `seen.tsv` with the hosts file and hands over any that aren't blocked. `uninstall.sh` also keeps `learned.txt`.
+- **The exact host is blocked too.** A hosts file has no wildcards, so for `eu.primevideo.com` both that host and `primevideo.com` are blocked. Another subdomain is blocked only once you've visited it.
 - **Open tabs stop too.** When a site is learned, the enforcer closes all the browsers' connections, twice, a minute apart. The blocked site can't come back; other tabs reconnect, but a download or call in the browser may break off.
 - **Phones and the iPad don't learn.** To block a learned site there too, copy it from `learned.txt` into `blocklist-mobile.txt` by hand.
 

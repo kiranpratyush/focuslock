@@ -21,7 +21,7 @@ RUN=${RUN:-/run/focuslock-lockdown}
 STATE=${STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/focuslock-learn}
 SEEN=$STATE/seen.tsv           # host  verdict  domain  date (judged once, never again)
 PENDING=$STATE/pending.tsv     # host  evidence             (waiting for the judge)
-OUTBOX=$STATE/outbox           # domain category            (waiting for the enforcer)
+HOSTS=${HOSTS:-/etc/hosts}     # what the enforcer blocks now
 DRY=0; [[ ${1:-} == dry ]] && DRY=1
 
 # Under systemd, stdout already goes to the journal: log once, not twice.
@@ -29,7 +29,7 @@ log() { [[ -z ${INVOCATION_ID:-} ]] && echo "$*"; logger -t focuslock-learn "$*"
 mkdir -p "$STATE"
 exec 9> "$STATE/lock"
 flock -n 9 || { echo "another focuslock-learn is running"; exit 0; }
-touch "$SEEN" "$PENDING" "$OUTBOX"
+touch "$SEEN" "$PENDING"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 # --- 1. collect: new visits and downloads since the last run, per profile ---
@@ -69,7 +69,7 @@ done
 # keep at most 3 pieces of evidence per host.
 {
   cut -f1 "$SEEN" | sed 's/^/S\t/'
-  sed -n '/^# >>> focuslock lockdown >>>$/,/^# <<< focuslock lockdown <<<$/p' /etc/hosts \
+  sed -n '/^# >>> focuslock lockdown >>>$/,/^# <<< focuslock lockdown <<<$/p' "$HOSTS" \
     | awk '$1 == "0.0.0.0" { print "S\t" $2 }'
   grep -vE '^\s*(#|$)' "$SRC/learned-allow.txt" 2>/dev/null | tr -d ' \r' | sed 's/^/A\t/'
   cat "$PENDING" "$tmp/new" 2>/dev/null | sed 's/^/P\t/'
@@ -85,7 +85,30 @@ done
 mv "$tmp/pending" "$PENDING"
 
 hosts=$(cut -f1 "$PENDING" | awk '!s[$0]++' | head -n "$MAX_PER_RUN")
-[[ -z $hosts && ! -s $OUTBOX ]] && { [[ -t 1 ]] && echo "nothing new to judge"; exit 0; }
+
+# unblocked: "domain category" for every bad verdict in SEEN that the hosts file
+# doesn't block: both the site's domain and the exact host you visited, because
+# a hosts file has no wildcards (primevideo.com doesn't cover eu.primevideo.com).
+# Going through all of SEEN, not just this run's verdicts, also puts blocks back
+# after a reinstall. Names the enforcer would refuse are left out.
+unblocked() {
+  {
+    sed -n '/^# >>> focuslock lockdown >>>$/,/^# <<< focuslock lockdown <<<$/p' "$HOSTS" \
+      | awk '$1 == "0.0.0.0" { print "S\t" $2 }'
+    grep -vE '^\s*(#|$)' "$SRC/learned-allow.txt" 2>/dev/null | tr -d ' \r' | sed 's/^/A\t/'
+    awk -F'\t' '$2 ~ /^(entertainment|adult|games)$/ { print "P\t" $3 "\t" $2; print "P\t" $1 "\t" $2 }' "$SEEN"
+  } | awk -F'\t' '
+      $1 == "S" { skip[$2] = 1; next }
+      $1 == "A" { allow[$2] = 1; next }
+      ($2 in skip) || done[$2]++ || $2 !~ /^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/ { next }
+      { d = $2; while (index(d, ".")) { if (d in allow) next; sub(/^[^.]*\./, "", d) }
+        print $2 " " $3 }'
+}
+
+if [[ -z $hosts ]] && { (( DRY )) || [[ -z $(unblocked) ]]; }; then
+  [[ -t 1 ]] && echo "nothing new to judge"
+  exit 0
+fi
 
 # --- 2. judge, in batches ---
 prompt() {
@@ -135,9 +158,9 @@ judge() { # judge <input file> → verdict lines on stdout
     esac )
 }
 
-day=$(date +%F); judged=0; blocked=()
+day=$(date +%F); judged=0
 while IFS= read -r chunk; do
-  [[ -n $hosts && -s $chunk ]] || continue   # no hosts: only the outbox to hand over
+  [[ -n $hosts && -s $chunk ]] || continue   # no hosts: only old blocks to hand over
   awk -F'\t' 'NR == FNR { want[$1] = 1; next }
               ($1 in want) { e[$1] = e[$1] (e[$1] ? " | " : "") $2; if (!o[$1]++) order[++n] = $1 }
               END { for (i = 1; i <= n; i++) print order[i] "  ::  " e[order[i]] }' \
@@ -158,7 +181,6 @@ while IFS= read -r chunk; do
     judged=$((judged + 1))
     if (( DRY )); then printf '%-40s %-14s %s\n' "$h" "$cat" "$d"; continue; fi
     printf '%s\t%s\t%s\t%s\n' "$h" "$cat" "$d" "$day" >> "$SEEN"
-    [[ $cat != ok ]] && blocked+=("$d $cat")
   done < "$tmp/verdicts"
   if (( ! DRY )); then   # judged hosts leave the queue; unanswered ones wait
     awk -F'\t' 'NR == FNR { done[$1] = 1; next } !($1 in done)' "$tmp/verdicts" "$PENDING" > "$tmp/p" \
@@ -167,14 +189,13 @@ while IFS= read -r chunk; do
 done < <(split -l "$BATCH" - "$tmp/chunk-" <<<"$hosts"; ls "$tmp"/chunk-* 2>/dev/null)
 
 # --- 3. hand blocks to the enforcer (it checks them again) ---
-(( ${#blocked[@]} )) && printf '%s\n' "${blocked[@]}" >> "$OUTBOX"
-if [[ -s $OUTBOX ]]; then
-  if [[ -d $RUN ]] && cp "$OUTBOX" "$RUN/learn-$(date +%s)-$$" 2>/dev/null; then
-    log "judged $judged, blocking: $(paste -sd, "$OUTBOX" | sed 's/,/, /g')"
-    : > "$OUTBOX"
-  else
-    log "judged $judged; $RUN isn't writable (is the lockdown running?), keeping $(wc -l < "$OUTBOX") blocks for the next run"
-  fi
-else
+# Nothing is queued: what doesn't get through is still unblocked next run.
+(( DRY )) && exit 0
+unblocked > "$tmp/blocks"
+if [[ ! -s $tmp/blocks ]]; then
   log "judged $judged, nothing to block"
+elif [[ -d $RUN ]] && cp "$tmp/blocks" "$RUN/learn-$(date +%s)-$$" 2>/dev/null; then
+  log "judged $judged, blocking: $(paste -sd, "$tmp/blocks" | sed 's/,/, /g')"
+else
+  log "judged $judged; $RUN isn't writable (is the lockdown running?), $(wc -l < "$tmp/blocks") blocks wait for the next run"
 fi

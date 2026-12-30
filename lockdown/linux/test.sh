@@ -68,5 +68,30 @@ EOF
 )
 [[ $got == "40001 40002 40003" ]] || { echo "FAIL connections to cut: $got"; fails=$((fails + 1)); }
 
+# The learner, with a fake judge, home and hosts file.
+L=$STATE/learner; mkdir -p "$L"/{bin,home,state,run,src}
+printf '#!/bin/sh\necho "eu.newflix.com entertainment newflix.com"\n' > "$L/bin/claude"
+printf '#!/bin/sh\n' > "$L/bin/logger"
+chmod +x "$L"/bin/*
+echo "okgames.com" > "$L/src/learned-allow.txt"
+printf '%s\n' "# >>> focuslock lockdown >>>" "0.0.0.0 stillblocked.com" "# <<< focuslock lockdown <<<" > "$L/hosts"
+printf '%s\t%s\t%s\t2026-12-17\n' catflix.mov entertainment catflix.mov  stillblocked.com games stillblocked.com \
+  www2.okgames.com games okgames.com  bad_host.com adult bad_host.com  github.com ok - > "$L/state/seen.tsv"
+learn() { # learn [dry] → what it handed to the enforcer
+  rm -f "$L"/run/*
+  env -u INVOCATION_ID HOME="$L/home" XDG_CONFIG_HOME="$L/home" PATH="$L/bin:$PATH" JUDGE=claude SRC="$L/src" \
+    RUN="$L/run" STATE="$L/state" HOSTS="$L/hosts" bash "$here/focuslock-learn" "$@" >/dev/null
+  cat "$L"/run/* 2>/dev/null | cut -d' ' -f1 | sort | paste -sd' '
+}
+t_learn() { # t_learn <what> <want> <got>
+  [[ $3 == "$2" ]] || { echo "FAIL learner, $1: want '$2' got '$3'"; fails=$((fails + 1)); }
+}
+t_learn "dry hands over nothing" "" "$(learn dry)"
+t_learn "after a reinstall, old verdicts are blocked again" "catflix.mov" "$(learn)"
+printf 'eu.newflix.com\tpage: Watch\n' > "$L/state/pending.tsv"
+t_learn "the visited host is blocked, not only its domain" "catflix.mov eu.newflix.com newflix.com" "$(learn)"
+sed -i '2a 0.0.0.0 catflix.mov\n0.0.0.0 newflix.com\n0.0.0.0 eu.newflix.com' "$L/hosts"
+t_learn "nothing left once all are blocked" "" "$(learn)"
+
 (( fails == 0 )) && echo "lockdown matching: all passed"
 exit $(( fails > 0 ))
